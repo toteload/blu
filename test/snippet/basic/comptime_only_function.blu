@@ -1,0 +1,24 @@
+mod main
+
+pick := |wide: bool|: type { if wide do i64 else i32 }
+
+same := |T: type|: type { T }
+
+Wide := pick(true)
+Narrow := same(pick(false))
+
+A : Wide = 5
+B : Narrow = 6
+N : i32 = double(21)
+
+double := |n: comptime_int|: comptime_int { n * 2 }
+
+main := ||: i32 {
+  T := comptime pick(true)
+  x: T = 7
+  #debug(A)
+  #debug(B)
+  #debug(N)
+  #debug(x)
+  0
+}

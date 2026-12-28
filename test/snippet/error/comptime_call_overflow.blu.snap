@@ -1,0 +1,3 @@
+[error] test/snippet/error/comptime_call_overflow.blu:5:31: Result of this operation overflows its type u8
+    5 | add := |a: u8, b: u8|: u8 { a + b }
+      |                               ^

@@ -1,0 +1,8 @@
+mod main
+
+pick := |n: i32|: type { i32 }
+
+main := ||: i32 {
+  T := pick(1)
+  0
+}

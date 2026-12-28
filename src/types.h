@@ -151,7 +151,9 @@ TTLD_STATIC_ASSERT(Cast(u32, Coercion_comptime)        == CAST_COERCION_COMPTIME
 u32 classify_type_cast(TypeInterner *types, TypeKey to, TypeKey from);
 
 b8 is_type_comptime(TypeInterner *types, TypeKey t);
+
 b32 is_type_int_like(TypeKey t);
+
 TypeInteger type_int_repr(TypeInterner *types, TypeKey t);
 
 // An add is always between two values of the same type.

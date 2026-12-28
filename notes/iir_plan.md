@@ -28,7 +28,7 @@ SIR -> specializer -> IIR -> interpreter
   - Consequence: the interpreter only runs after specialization has finished, when all stubs are resolved.
   - Comptime stays target-independent and safe: values use the target layout and `ValuePointer`, and bad comptime code produces a diagnostic instead of crashing the compiler.
   - Comptime never calls C.
-  - Comptime function calls are not implemented yet; `SIR_call` in a comptime frame reports an error. See Planned.
+  - `SIR_call` in a comptime frame pushes a frame for the callee; `SIR_ret` pops it and stores the result in the caller. Memoization and a quota are still missing. See Planned.
 - **Interned Values keep `ValuePointer { ValueKey, offset }`.** This is the comptime and canonical representation.
 - **The index of `a[i]` / `s[i]` is usize by the time it reaches IIR.**
 - **A pointer into a popped scope or frame dangles**, as in C. This is fine for now.
@@ -54,7 +54,7 @@ Decided, but not implemented yet.
 - **Runtime memory uses host addresses.** Pointers in runtime memory become 8-byte host addresses instead of `ValuePointer`, so runtime memory has exactly C's layout. Runtime memory regions are reserved up front and never move.
 - **Only constants with pointers are materialized.** A `ValueKey` operand without pointers is used in place as the interned Value. One with pointers is materialized once per key into runtime memory, with its pointers relocated to addresses. A C backend would emit the same thing as static data with relocations.
 - **C calls through libffi.** Arguments already have C layout, so their pointers go straight to `ffi_call`. An extern call is an `IIR_call` whose callee is an extern function; there is no separate opcode. The `extern` declaration syntax and its SIR/IIR form still need to be designed and reviewed.
-- **Comptime function calls in the specializer.** They push onto the specializer's explicit frame stack, not C recursion.
+- **Comptime function call follow-ups.**
   - Memoize comptime calls by function plus argument `ValueKey`s, only when every argument is interned.
   - An evaluation quota so infinite comptime loops become errors.
 - **Compiler builtins for comptime access to the outside world**, since comptime never calls C.

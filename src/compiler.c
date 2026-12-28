@@ -131,7 +131,7 @@ void compiler_init(Compiler *compiler, CLIOptions *options) {
   arena_init(
     &compiler->scratch,
     &(ArenaOptions){
-      .reserve_size = MiB(16),
+      .reserve_size = GiB(1),
       .initial_commit_size = MiB(1),
     });
 

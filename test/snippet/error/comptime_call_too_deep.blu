@@ -1,0 +1,7 @@
+mod main
+
+X : i32 = forever(1)
+
+forever := |n: i32|: i32 { forever(n) }
+
+main := ||: i32 { X }

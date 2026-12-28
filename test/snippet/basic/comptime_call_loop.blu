@@ -1,0 +1,18 @@
+mod main
+
+X : i32 = {
+  mut i: i32 = 0
+  while i < 20000 { i = inc(i) }
+  i
+}
+
+main := ||: i32 {
+  #debug(X)
+  0
+}
+
+inc := |n: i32|: i32 {
+  mut r: i32 = n
+  r += 1
+  r
+}

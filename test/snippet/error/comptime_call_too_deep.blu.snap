@@ -1,0 +1,3 @@
+[error] test/snippet/error/comptime_call_too_deep.blu:5:35: Comptime calls are nested more than 1024 levels deep
+    5 | forever := |n: i32|: i32 { forever(n) }
+      |                                   ^

@@ -38,8 +38,10 @@ typedef struct {
   u8 resolve_status;
   DeclarationKey decl;
   InstructionOffset inst;
+
   TypeKey type_hint;
   ValueKey val;
+  StubKey next_deferred;
 } Stub;
 
 #define STUB_LIST_NAME StubList

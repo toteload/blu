@@ -60,7 +60,7 @@ internal ValueKey create_value_pointer(SpecializerContext *sp, ValueKey idx);
 internal b32 coerce(SpecializerContext *ctx, Specializer *sp, IRef ref, TypeKey dst, InstructionOffset pc, IRef *res) {
   MessageLocation loc = {
     .kind = MessageLocation_ir_instruction,
-    .decl_idx = sp->frame.decl,
+    .decl_idx = sp->frame->decl,
     .data.offset = pc,
   };
 
@@ -104,7 +104,7 @@ internal b32 coerce(SpecializerContext *ctx, Specializer *sp, IRef ref, TypeKey 
 
   case Coercion_int_widen: {
     IIrBuilder *builder = &sp->function.builder;
-    InstructionOffset inst = iir_builder_add(builder, IIR_int_extend, sp->frame.chunk->sources[pc]);
+    InstructionOffset inst = iir_builder_add(builder, IIR_int_extend, sp->frame->chunk->sources[pc]);
     iir_builder_set_data(builder, inst, iref_to_u32(ref));
     iir_builder_set_type(builder, inst, dst);
     *res = iref_from_instruction(inst);
@@ -131,6 +131,8 @@ b8 scope_kind_is_comptime(ScopeKind kind) {
   case Scope_function:
     return False;
   case Scope_comptime:
+  case Scope_comptime_function:
+  case Scope_comptime_call:
   case Scope_signature_of_function:
     return True;
   }
@@ -149,27 +151,44 @@ Scope *find_scope(ScopeStack *scopes, InstructionOffset start_of_block) {
 
 // --- Frame
 
-void frame_init(Frame *f, Arena *arena, Arena *memory, Declaration *decl) {
+Frame *frame_push(SpecializerContext *ctx, Specializer *state, Declaration *decl) {
   SIrChunk *chunk = &decl->data.decl.chunk;
+  Frame *f = arena_push_one(Frame, ctx->scratch);
 
   *f = (Frame){
+    .caller = state->frame,
     .decl = decl->idx,
     .chunk = chunk,
-    .inst_map = arena_push_array(IRef, arena, chunk->opcode_count),
-    .inst_types = arena_push_array(TypeKey, arena, chunk->opcode_count),
-    .memory = memory,
+    .inst_map = arena_push_array(IRef, ctx->scratch, chunk->opcode_count),
+    .inst_types = arena_push_array(TypeKey, ctx->scratch, chunk->opcode_count),
   };
 
   memset(f->inst_map, 0, chunk->opcode_count * sizeof(IRef));
   memset(f->inst_types, 0, chunk->opcode_count * sizeof(TypeKey));
+
+  state->frame = f;
+  state->frame_count += 1;
+
+  return f;
+}
+
+void frame_pop(Specializer *state) {
+  Frame *f = state->frame;
+
+  while (!scopes_is_empty(&f->scopes)) {
+    frame_pop_scope(f);
+  }
+
+  state->frame = f->caller;
+  state->frame_count -= 1;
 }
 
 b32 frame_is_comptime(Frame *frame) {
   return scope_kind_is_comptime(scopes_peek_ptr_unchecked(&frame->scopes)->scope_kind);
 }
 
-Scope *frame_push_scope(Frame *frame, Arena *arena, ScopeKind kind, InstructionOffset start, u32 count) {
-  Scope *span = scopes_push(&frame->scopes, arena);
+Scope *frame_push_scope(SpecializerContext *ctx, Frame *frame, ScopeKind kind, InstructionOffset start, u32 count) {
+  Scope *span = scopes_push(&frame->scopes, ctx->scratch);
 
   *span = (Scope){
     .scope_kind = kind,
@@ -179,7 +198,11 @@ Scope *frame_push_scope(Frame *frame, Arena *arena, ScopeKind kind, InstructionO
   };
 
   if (kind == Scope_comptime) {
-    span->data.comptime.memory_snapshot = arena_scope_begin(frame->memory);
+    span->data.comptime.memory_snapshot = arena_scope_begin(ctx->memory);
+  }
+
+  if (kind == Scope_comptime_call) {
+    span->data.comptime_call.scratch_snapshot = arena_scope_begin(ctx->scratch);
   }
 
   return span;
@@ -188,7 +211,13 @@ Scope *frame_push_scope(Frame *frame, Arena *arena, ScopeKind kind, InstructionO
 Scope frame_pop_scope(Frame *frame) {
   Scope *top = scopes_peek_ptr_unchecked(&frame->scopes);
   if (top->scope_kind == Scope_comptime) {
-    arena_scope_end(frame->memory, top->data.comptime.memory_snapshot);
+    ArenaSnapshot snapshot = top->data.comptime.memory_snapshot;
+    arena_scope_end(snapshot.arena, snapshot);
+  }
+
+  if (top->scope_kind == Scope_comptime_call) {
+    ArenaSnapshot snapshot = top->data.comptime_call.scratch_snapshot;
+    arena_scope_end(snapshot.arena, snapshot);
   }
 
   return scopes_pop(&frame->scopes);
@@ -196,7 +225,7 @@ Scope frame_pop_scope(Frame *frame) {
 
 Scope *frame_get_func_scope(Frame *f) {
   Scope *s = scopes_ptr_at_unchecked(&f->scopes, 0);
-  Assert(s->scope_kind == Scope_function);
+  Assert(s->scope_kind == Scope_function || s->scope_kind == Scope_comptime_function);
   return s;
 }
 
@@ -342,7 +371,7 @@ internal b32 expect_runtime_types(SpecializerContext *ctx, IIrBuilder *builder) 
 
 internal StepResult pop_finished_scopes(SpecializerContext *ctx, Specializer *state) {
   IIrBuilder *builder = &state->function.builder;
-  Frame *f = &state->frame;
+  Frame *f = state->frame;
 
   ValueKey last_value = {0};
 
@@ -392,6 +421,12 @@ internal StepResult pop_finished_scopes(SpecializerContext *ctx, Specializer *st
       frame_pop_scope(f);
     } break;
 
+    case Scope_comptime_function: Unreachable();
+
+    case Scope_comptime_call: {
+      frame_pop_scope(f);
+    } break;
+
     case Scope_block: {
       b32 ok = finalize_residual_block(ctx, builder, f, span);
       if (!ok) {
@@ -431,7 +466,7 @@ internal StepResult pop_finished_scopes(SpecializerContext *ctx, Specializer *st
 }
 
 internal b32 expect_comptime_value_or_nil(SpecializerContext *ctx, Specializer *state, SRef ref, ValueKey *out) {
-  Frame *f = &state->frame;
+  Frame *f = state->frame;
 
   IRef x = resolve(f, ref);
 
@@ -446,7 +481,7 @@ internal b32 expect_comptime_value_or_nil(SpecializerContext *ctx, Specializer *
     ctx->msg_sink,
     (MessageLocation){
       .kind = MessageLocation_ir_instruction,
-      .decl_idx = state->frame.decl,
+      .decl_idx = state->frame->decl,
       .data.offset = s->pc,
     },
     string_lit("Value must be comptime known")
@@ -456,7 +491,7 @@ internal b32 expect_comptime_value_or_nil(SpecializerContext *ctx, Specializer *
 }
 
 internal b32 expect_some_comptime_value(SpecializerContext *sp, Specializer *state, SRef ref, ValueKey *out) {
-  Frame *f = &state->frame;
+  Frame *f = state->frame;
 
   ValueKey idx;
   b32 ok = expect_comptime_value_or_nil(sp, state, ref, &idx);
@@ -470,7 +505,7 @@ internal b32 expect_some_comptime_value(SpecializerContext *sp, Specializer *sta
       sp->msg_sink,
       (MessageLocation){
         .kind = MessageLocation_ir_instruction,
-        .decl_idx = state->frame.decl,
+        .decl_idx = state->frame->decl,
         .data.offset = s->pc,
       },
       string_lit("Value may not be omitted")
@@ -485,7 +520,7 @@ internal b32 expect_some_comptime_value(SpecializerContext *sp, Specializer *sta
 }
 
 internal b32 _get_value_expect_type(SpecializerContext *sp, Specializer *state, ValueKey val, TypeKey *out) {
-  Frame *f = &state->frame;
+  Frame *f = state->frame;
 
   Value *v = values_get(sp->values, val);
 
@@ -495,7 +530,7 @@ internal b32 _get_value_expect_type(SpecializerContext *sp, Specializer *state, 
       sp->msg_sink,
       (MessageLocation){
         .kind = MessageLocation_ir_instruction,
-        .decl_idx = state->frame.decl,
+        .decl_idx = state->frame->decl,
         .data.offset = s->pc,
       },
       string_lit("Expected a type, but got something else")
@@ -573,7 +608,7 @@ internal ValueKey create_value_pointer(SpecializerContext *sp, ValueKey idx) {
 }
 
 internal b32 finalize_function_signature(SpecializerContext *ctx, Specializer *state, TypeKey *type_signature) {
-  Frame *f = &state->frame;
+  Frame *f = state->frame;
 
   Scope *s = scopes_peek_ptr_unchecked(&f->scopes);
   Assert(s->scope_kind == Scope_signature_of_function);
@@ -620,7 +655,7 @@ internal b32 finalize_function_signature(SpecializerContext *ctx, Specializer *s
       ctx->msg_sink,
       (MessageLocation){
         .kind = MessageLocation_ir_instruction,
-        .decl_idx = state->frame.decl,
+        .decl_idx = state->frame->decl,
         .data.offset = pc,
       },
       text
@@ -635,24 +670,12 @@ internal b32 finalize_function_signature(SpecializerContext *ctx, Specializer *s
   return True;
 }
 
-void specializer_init_function(SpecializerContext *ctx, Specializer *state, StubKey stub_key) {
-  Stub *stub = compiler_get_stub(ctx->compiler, stub_key);
+internal InstructionOffset push_function_frame(SpecializerContext *ctx, Specializer *state, Stub *stub, ScopeKind kind) {
   Declaration *decl = decls_extra_get_ptr(ctx->declarations, stub->decl);
-
-  zero_struct(Specializer, state);
-
-  state->function.builder.scratch = ctx->scratch;
-
-  Frame *f = &state->frame;
-  IIrBuilder *builder = &state->function.builder;
-
-  frame_init(f, ctx->scratch, &ctx->compiler->memory, decl);
+  Frame *f = frame_push(ctx, state, decl);
 
   SIrFunc *ir_func = sir_chunk_extra(f->chunk, stub->inst);
-  Scope *scope = frame_push_scope(f, ctx->scratch, Scope_function, stub->inst, ir_func->instruction_count);
-
-  InstructionOffset inst_func = iir_builder_add(builder, IIR_func, f->chunk->sources[stub->inst]);
-  iir_builder_set_type(builder, inst_func, stub->type_hint);
+  Scope *scope = frame_push_scope(ctx, f, kind, stub->inst, ir_func->instruction_count);
 
   TypeFunction *type = &types_get(ctx->types, stub->type_hint)->data.function;
 
@@ -660,25 +683,42 @@ void specializer_init_function(SpecializerContext *ctx, Specializer *state, Stub
   Assert(key_is_some(type->return_type));
   scope->data.function.return_type = type->return_type;
 
-  InstructionOffset pc = ir_func->body;
+  InstructionOffset params = ir_func->body;
 
   for (u32 i = 0; i < type->param_count; i++) {
-    Assert(sir_chunk_op(f->chunk, pc + i) == SIR_param);
-
-    InstructionOffset inst_param = iir_builder_add(builder, IIR_param, f->chunk->sources[pc + i]);
-    iir_builder_set_type(builder, inst_param, type->param_types[i]);
-
-    store_inst_value(f, pc + i, iref_from_instruction(inst_param));
-    store_inst_type(f, pc + i, type->param_types[i]);
+    Assert(sir_chunk_op(f->chunk, params + i) == SIR_param);
+    store_inst_type(f, params + i, type->param_types[i]);
   }
 
-  pc += type->param_count;
+  scope->pc = params + type->param_count;
 
-  scope->pc = pc;
+  return params;
+}
+
+void specializer_init_function(SpecializerContext *ctx, Specializer *state, StubKey stub_key) {
+  Stub *stub = compiler_get_stub(ctx->compiler, stub_key);
+
+  zero_struct(Specializer, state);
+
+  IIrBuilder *builder = &state->function.builder;
+  builder->scratch = ctx->scratch;
+
+  InstructionOffset params = push_function_frame(ctx, state, stub, Scope_function);
+  Frame *f = state->frame;
+
+  InstructionOffset inst_func = iir_builder_add(builder, IIR_func, f->chunk->sources[stub->inst]);
+  iir_builder_set_type(builder, inst_func, stub->type_hint);
+
+  u32 param_count = types_get(ctx->types, stub->type_hint)->data.function.param_count;
+  for (u32 i = 0; i < param_count; i++) {
+    InstructionOffset inst_param = iir_builder_add(builder, IIR_param, f->chunk->sources[params + i]);
+    iir_builder_set_type(builder, inst_param, f->inst_types[params + i]);
+    store_inst_value(f, params + i, iref_from_instruction(inst_param));
+  }
 }
 
 internal StepResult step(SpecializerContext *ctx, Specializer *state) {
-  Frame *f = &state->frame;
+  Frame *f = state->frame;
   IIrBuilder *builder = &state->function.builder;
 
   {
@@ -696,7 +736,7 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
   switch (op) {
   case SIR_comptime_block: {
     u32 inst_count = sir_chunk_block_count(f->chunk, pc);
-    frame_push_scope(f, ctx->scratch, Scope_comptime, pc, inst_count);
+    frame_push_scope(ctx, f, Scope_comptime, pc, inst_count);
     s->pc += inst_count;
   } break;
 
@@ -724,14 +764,14 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
     }
 
     if (frame_is_comptime(f)) {
-      Scope *scope = frame_push_scope(f, ctx->scratch, Scope_comptime, pc, inst_count);
+      Scope *scope = frame_push_scope(ctx, f, Scope_comptime, pc, inst_count);
       scope->data.comptime.result_type = result_type;
     } else {
       InstructionOffset inst = iir_builder_add(builder, op == SIR_loop ? IIR_loop : IIR_block, f->chunk->sources[pc]);
 
       store_inst_value(f, pc, iref_from_instruction(inst));
 
-      Scope *scope = frame_push_scope(f, ctx->scratch, Scope_block, pc, inst_count);
+      Scope *scope = frame_push_scope(ctx, f, Scope_block, pc, inst_count);
       scope->data.block.residual = inst;
       scope->data.block.result_type = result_type;
     }
@@ -753,7 +793,7 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
     store_inst_value(f, pc, iref_from_value(ref));
 
     InstructionOffset body = func->body;
-    Scope *scope = frame_push_scope(f, ctx->scratch, Scope_signature_of_function, pc, body - pc);
+    Scope *scope = frame_push_scope(ctx, f, Scope_signature_of_function, pc, body - pc);
     scope->data.signature_of_function.stub = stub;
 
     s->pc += func->instruction_count;
@@ -781,7 +821,7 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
               ctx->msg_sink,
               (MessageLocation){
                 .kind = MessageLocation_ir_instruction,
-                .decl_idx = state->frame.decl,
+                .decl_idx = state->frame->decl,
                 .data.offset = pc,
               },
               string_lit("A mutable declaration cannot be used at comptime")
@@ -877,7 +917,7 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
         ctx->msg_sink,
         (MessageLocation){
           .kind = MessageLocation_ir_instruction,
-          .decl_idx = state->frame.decl,
+          .decl_idx = state->frame->decl,
           .data.offset = s->pc,
         },
         string_lit("Cannot cast value of type %type to type %type"),
@@ -929,7 +969,7 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
             ctx->msg_sink,
             (MessageLocation){
               .kind = MessageLocation_ir_instruction,
-              .decl_idx = state->frame.decl,
+              .decl_idx = state->frame->decl,
               .data.offset = s->pc,
             },
             string_lit("Value does not fit in the destination type %type of the cast"),
@@ -1166,7 +1206,7 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
         ctx->msg_sink,
         (MessageLocation){
           .kind = MessageLocation_ir_instruction,
-          .decl_idx = state->frame.decl,
+          .decl_idx = state->frame->decl,
           .data.offset = s->pc,
         },
         string_lit("Unable to unify types"));
@@ -1186,6 +1226,18 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
     b32 ok = coerce(ctx, state, val, return_type, pc, &val);
     if (!ok) {
       return (StepResult){ .kind = Step_error };
+    }
+
+    if (frame_is_comptime(f)) {
+      Assert(iref_is_some_value(val));
+
+      frame_pop(state);
+
+      Scope *call = scopes_peek_ptr_unchecked(&state->frame->scopes);
+      Assert(call->scope_kind == Scope_comptime_call);
+      store_inst_value(state->frame, call->start, val);
+      store_inst_type(state->frame, call->start, return_type);
+      break;
     }
 
     InstructionOffset inst = iir_builder_add(builder, IIR_ret, f->chunk->sources[pc]);
@@ -1215,25 +1267,18 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
       store_inst_value(f, pc, iref_from_instruction(inst_condbr));
 
       s->pc = condbr->otherwise;
-      frame_push_scope(f, ctx->scratch, Scope_condbr, pc, condbr->otherwise - pc);
+      frame_push_scope(ctx, f, Scope_condbr, pc, condbr->otherwise - pc);
     }
   } break;
 
   case SIR_call: {
-    if (frame_is_comptime(f)) {
-      Message_error(
-        ctx->msg_sink,
-        (MessageLocation){
-          .kind = MessageLocation_ir_instruction,
-          .decl_idx = state->frame.decl,
-          .data.offset = pc,
-        },
-        string_lit("Function calls are not supported at comptime yet")
-      );
-      return (StepResult){ .kind = Step_error };
-    }
-
     SIrCall *call = sir_chunk_extra(f->chunk, pc);
+    b32 is_comptime = frame_is_comptime(f);
+    MessageLocation loc = {
+      .kind = MessageLocation_ir_instruction,
+      .decl_idx = f->decl,
+      .data.offset = pc,
+    };
 
     IRef func = resolve(f, call->func);
 
@@ -1244,11 +1289,40 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
     TypeKey type_func = get_value_type(ctx, iref_to_value(func));
 
     if (types_get(ctx->types, type_func)->kind != Type_function) {
-      Todo();
+      Message_error(ctx->msg_sink, loc, string_lit("Cannot call a value of type %type"), type_func);
+      return (StepResult){ .kind = Step_error };
     }
 
-    if (types_get(ctx->types, type_func)->data.function.param_count != call->arg_count) {
-      Todo();
+    u32 param_count = types_get(ctx->types, type_func)->data.function.param_count;
+    if (param_count != call->arg_count) {
+      Message_error(
+        ctx->msg_sink,
+        loc,
+        string_lit("Wrong number of arguments for function of type %type: expected %u64, but got %u64"),
+        type_func,
+        Cast(u64, param_count),
+        Cast(u64, call->arg_count)
+      );
+      return (StepResult){ .kind = Step_error };
+    }
+
+    if (!is_comptime && is_type_comptime(ctx->types, type_func)) {
+      Message_error(ctx->msg_sink, loc, string_lit("A function of type %type can only be called at comptime"), type_func);
+      return (StepResult){ .kind = Step_error };
+    }
+
+    if (is_comptime && state->frame_count > MAX_COMPTIME_CALL_DEPTH) {
+      Message_error(
+        ctx->msg_sink,
+        loc,
+        string_lit("Comptime calls are nested more than %u64 levels deep"),
+        Cast(u64, MAX_COMPTIME_CALL_DEPTH)
+      );
+      return (StepResult){ .kind = Step_error };
+    }
+
+    if (is_comptime) {
+      frame_push_scope(ctx, f, Scope_comptime_call, pc, 1);
     }
 
     IRef *args = arena_push_array(IRef, ctx->scratch, call->arg_count);
@@ -1266,6 +1340,21 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
       if (!ok) {
         return (StepResult){ .kind = Step_error };
       }
+    }
+
+    if (is_comptime) {
+      Value *v = values_get(ctx->values, iref_to_value(func));
+      Assert(key_eq(v->type, TYPE_STUB));
+
+      Stub *stub = compiler_get_stub(ctx->compiler, Cast(ValueStubRef *, v->data)->stub);
+      InstructionOffset params = push_function_frame(ctx, state, stub, Scope_comptime_function);
+
+      for (u32 i = 0; i < param_count; i++) {
+        store_inst_value(state->frame, params + i, args[i]);
+      }
+
+      s->pc += 1;
+      break;
     }
 
     TypeKey return_type = types_get(ctx->types, type_func)->data.function.return_type;
@@ -1317,7 +1406,7 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
         ctx->msg_sink,
         (MessageLocation){
           .kind = MessageLocation_ir_instruction,
-          .decl_idx = state->frame.decl,
+          .decl_idx = state->frame->decl,
           .data.offset = s->pc,
         },
         string_lit("#len expects an array or a slice, but got a value of type %type"),
@@ -1365,7 +1454,7 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
         ctx->msg_sink,
         (MessageLocation){
           .kind = MessageLocation_ir_instruction,
-          .decl_idx = state->frame.decl,
+          .decl_idx = state->frame->decl,
           .data.offset = pc,
         },
         reason,
@@ -1386,7 +1475,7 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
         ctx->msg_sink,
         (MessageLocation){
           .kind = MessageLocation_ir_instruction,
-          .decl_idx = state->frame.decl,
+          .decl_idx = state->frame->decl,
           .data.offset = pc,
         },
         string_lit("#debug cannot be used at comptime")
@@ -1438,7 +1527,7 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
       TypeKey type = t->data.pointer.base_type;
 
       if (iref_is_offset(val)) {
-        void *data = ptr_offset(f->memory->base, iref_to_offset(val));
+        void *data = ptr_offset(ctx->memory->base, iref_to_offset(val));
         store_inst_value(f, pc, iref_from_value(values_intern_data(ctx->values, type, data)));
       } else {
         InstructionOffset inst = iir_builder_add(builder, IIR_load, f->chunk->sources[pc]);
@@ -1484,7 +1573,7 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
 
       if (iref_is_offset(dst)) {
         TypeSizeInfo size_info = types_value_layout_by_key(ctx->types, type_dst);
-        memcpy(ptr_offset(f->memory->base, iref_to_offset(dst)), values_get(ctx->values, iref_to_value(val))->data, size_info.size);
+        memcpy(ptr_offset(ctx->memory->base, iref_to_offset(dst)), values_get(ctx->values, iref_to_value(val))->data, size_info.size);
       } else {
         InstructionOffset inst = iir_builder_add(builder, IIR_store, f->chunk->sources[pc]);
         IIrStore *data = iir_builder_push_data(builder, inst, IIrStore);
@@ -1513,7 +1602,7 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
         ctx->msg_sink,
         (MessageLocation){
           .kind = MessageLocation_ir_instruction,
-          .decl_idx = state->frame.decl,
+          .decl_idx = state->frame->decl,
           .data.offset = s->pc,
         },
         string_lit("A mutable variable at runtime cannot have comptime-only type %type"),
@@ -1527,8 +1616,8 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
     IRef ptr;
     if (frame_is_comptime(f)) {
       TypeSizeInfo size_info = types_value_layout_by_key(ctx->types, type);
-      void *data = arena_push(f->memory, size_info.size, size_info.align);
-      ptr = iref_from_offset(Cast(ValueOffset, ptr_diff(data, f->memory->base)));
+      void *data = arena_push(ctx->memory, size_info.size, size_info.align);
+      ptr = iref_from_offset(Cast(ValueOffset, ptr_diff(data, ctx->memory->base)));
     } else {
       InstructionOffset inst = iir_builder_add(builder, IIR_alloc, f->chunk->sources[pc]);
       iir_builder_set_type(builder, inst, ptr_type);
@@ -1564,7 +1653,7 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
         ctx->msg_sink,
         (MessageLocation){
           .kind = MessageLocation_ir_instruction,
-          .decl_idx = state->frame.decl,
+          .decl_idx = state->frame->decl,
           .data.offset = s->pc,
         },
         string_lit("Tried to get base type of type %type that is not a pointer, array or slice. This is likely a compiler bug"),
@@ -1602,7 +1691,7 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
         ctx->msg_sink,
         (MessageLocation){
           .kind = MessageLocation_ir_instruction,
-          .decl_idx = state->frame.decl,
+          .decl_idx = state->frame->decl,
           .data.offset = s->pc,
         },
         string_lit("Cannot call a value of type %type"),
@@ -1617,7 +1706,7 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
         ctx->msg_sink,
         (MessageLocation){
           .kind = MessageLocation_ir_instruction,
-          .decl_idx = state->frame.decl,
+          .decl_idx = state->frame->decl,
           .data.offset = s->pc,
         },
         string_lit("Too many arguments for function of type %type"),
@@ -1679,7 +1768,7 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
         ctx->msg_sink,
         (MessageLocation){
           .kind = MessageLocation_ir_instruction,
-          .decl_idx = state->frame.decl,
+          .decl_idx = state->frame->decl,
           .data.offset = s->pc,
         },
         string_lit("Type %type does not support operator"),
@@ -1746,7 +1835,7 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
           ctx->msg_sink,
           (MessageLocation){
             .kind = MessageLocation_ir_instruction,
-            .decl_idx = state->frame.decl,
+            .decl_idx = state->frame->decl,
             .data.offset = s->pc,
           },
           msg,
@@ -1890,7 +1979,7 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
         ctx->msg_sink,
         (MessageLocation){
           .kind = MessageLocation_ir_instruction,
-          .decl_idx = state->frame.decl,
+          .decl_idx = state->frame->decl,
           .data.offset = s->pc,
         },
         string_lit("Cannot index a value of type %type, expected an array or a slice"),
@@ -1932,7 +2021,7 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
           ctx->msg_sink,
           (MessageLocation){
             .kind = MessageLocation_ir_instruction,
-            .decl_idx = state->frame.decl,
+            .decl_idx = state->frame->decl,
             .data.offset = s->pc,
           },
           string_lit("Index is out of bounds")
@@ -1975,7 +2064,7 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
         ctx->msg_sink,
         (MessageLocation){
           .kind = MessageLocation_ir_instruction,
-          .decl_idx = state->frame.decl,
+          .decl_idx = state->frame->decl,
           .data.offset = s->pc,
         },
         string_lit("Type %type does not support negation"),
@@ -2010,7 +2099,7 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
           ctx->msg_sink,
           (MessageLocation){
             .kind = MessageLocation_ir_instruction,
-            .decl_idx = state->frame.decl,
+            .decl_idx = state->frame->decl,
             .data.offset = s->pc,
           },
           string_lit("Negating this value overflows its type %type"),

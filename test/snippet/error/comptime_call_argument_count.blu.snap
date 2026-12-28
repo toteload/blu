@@ -1,0 +1,3 @@
+[error] test/snippet/error/comptime_call_argument_count.blu:3:14: Wrong number of arguments for function of type (i32) i32: expected 1, but got 0
+    3 | X : i32 = inc()
+      |              ^

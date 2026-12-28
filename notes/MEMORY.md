@@ -33,7 +33,10 @@ Anything not implemented yet is marked as planned. Never describe planned work a
 
 - The specializer is the comptime engine. Comptime code is never specialized to IIR and then interpreted.
 - Comptime code never calls C. Comptime access to the outside world will go through explicit compiler builtins; none exist yet.
-- Comptime function calls are not implemented yet (they report an error). When added, they run in the specializer and push onto its explicit frame stack, never C recursion, so deep comptime recursion cannot crash the compiler.
+- Comptime function calls run in the specializer and push onto its explicit frame list, never C recursion. Nesting deeper than `MAX_COMPTIME_CALL_DEPTH` is an error, so deep comptime recursion cannot crash the compiler.
+- `Scope_comptime` rewinds `compiler->memory` when popped. `Scope_comptime_call` (pushed on the caller) and resolve entries rewind `compiler->scratch`; frames do not own a snapshot. Anything that must outlive a call may not be allocated in scratch during that call. This is why deferred functions are linked through `Stub.next_deferred` and why frames and resolve entries are linked lists instead of segment lists, which keep freed segments as capacity.
+- A function with a comptime-only parameter or return type is never specialized for runtime, and calling it from runtime code is an error. Its stub resolves to a function value with a nil `ResidualFunctionKey`. Its body is only checked when it is called.
+- Planned, not implemented yet: memoizing comptime calls, and an evaluation quota (an infinite comptime loop still hangs the compiler).
 - Comptime locals live in `compiler->memory` as offset refs. Each comptime scope snapshots and restores that memory.
 - Values are interned only when they escape, and escaping memory is frozen (deep-interned). Escape detection does not exist yet because there is no address-of syntax.
 - There are no top-level comptime mutable variables.

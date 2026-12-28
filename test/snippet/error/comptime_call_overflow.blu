@@ -1,0 +1,7 @@
+mod main
+
+X : u8 = add(200, 100)
+
+add := |a: u8, b: u8|: u8 { a + b }
+
+main := ||: i32 { 0 }

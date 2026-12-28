@@ -1,0 +1,5 @@
+mod main
+
+inc := |n: i32|: i32 { n + 1 }
+
+main := ||: i32 { inc(1, 2) }

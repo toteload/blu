@@ -55,6 +55,7 @@ typedef u32 ValueOffset;
   StringKey : string_key_is_nil, \
   ValueKey : value_key_is_nil, \
   DeclarationKey : declaration_key_is_nil, \
+  StubKey : stub_key_is_nil, \
   AstKey : ast_key_is_nil)(K)
 
 #define key_is_some(K) _Generic((K), \
@@ -64,6 +65,7 @@ typedef u32 ValueOffset;
   StringKey : string_key_is_some, \
   ValueKey : value_key_is_some, \
   DeclarationKey : declaration_key_is_some, \
+  StubKey : stub_key_is_some, \
   AstKey : ast_key_is_some)(K)
 
 #define key_eq(K,M) _Generic((K), \
@@ -73,6 +75,7 @@ typedef u32 ValueOffset;
   StringKey : string_key_eq, \
   ValueKey : value_key_eq, \
   DeclarationKey : declaration_key_eq, \
+  StubKey : stub_key_eq, \
   AstKey : ast_key_eq)(K,M)
 
 typedef struct ValueInterner ValueInterner;

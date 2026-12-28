@@ -1,0 +1,3 @@
+[error] test/snippet/error/call_not_callable.blu:5:4: Cannot call a value of type i32
+    5 |   x()
+      |    ^

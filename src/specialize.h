@@ -20,6 +20,8 @@ typedef enum {
   Scope_comptime,
   Scope_signature_of_function,
   Scope_function,
+  Scope_comptime_function,
+  Scope_comptime_call,
   Scope_block,
   Scope_condbr,
 } ScopeKind;
@@ -36,6 +38,10 @@ typedef struct {
       TypeKey result_type;
       ArenaSnapshot memory_snapshot;
     } comptime;
+
+    struct {
+      ArenaSnapshot scratch_snapshot;
+    } comptime_call;
 
     struct {
       StubKey stub;
@@ -68,26 +74,27 @@ b8 scope_kind_is_comptime(ScopeKind kind);
 #define SEGMENTLIST_OUTPUT_DECLARATIONS
 #include "segment_list.h"
 
-typedef struct {
+#define MAX_COMPTIME_CALL_DEPTH 1024
+
+typedef struct Frame {
+  struct Frame *caller;
+
   DeclarationKey decl;
   SIrChunk *chunk;
 
   IRef *inst_map;
   TypeKey *inst_types;
 
-  Arena *memory;
-
   ScopeStack scopes;
 } Frame;
 
-void   frame_init(Frame *frame, Arena *arena, Arena *memory, Declaration *decl);
 b32    frame_is_comptime(Frame *frame);
-Scope *frame_push_scope(Frame *frame, Arena *arena, ScopeKind kind, InstructionOffset start, u32 count);
 Scope  frame_pop_scope(Frame *frame);
 Scope *frame_get_func_scope(Frame *f);
 
 typedef struct {
-  Frame frame;
+  Frame *frame;
+  u32 frame_count;
   struct {
     IIrBuilder builder;
   } function;
@@ -96,6 +103,7 @@ typedef struct {
 typedef struct {
   Arena               *perm;
   Arena               *scratch;
+  Arena               *memory;
 
   MessageSink         *msg_sink;
 
@@ -104,6 +112,10 @@ typedef struct {
   ValueInterner       *values;
   Compiler            *compiler;
 } SpecializerContext;
+
+Frame *frame_push(SpecializerContext *ctx, Specializer *state, Declaration *decl);
+void   frame_pop(Specializer *state);
+Scope *frame_push_scope(SpecializerContext *ctx, Frame *frame, ScopeKind kind, InstructionOffset start, u32 count);
 
 typedef enum {
   Step_next_step,

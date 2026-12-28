@@ -1,0 +1,3 @@
+[error] test/snippet/error/call_argument_count.blu:5:22: Wrong number of arguments for function of type (i32) i32: expected 1, but got 2
+    5 | main := ||: i32 { inc(1, 2) }
+      |                      ^

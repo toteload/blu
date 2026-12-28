@@ -245,7 +245,9 @@ u32 classify_comptime_coercion(TypeInterner *types, TypeKey to, TypeKey from) {
 
   switch (Cast(TypeKind, type_from->kind)) {
   case Type_comptime_int: return (type_to->kind == Type_integer) ? Coercion_comptime : Coercion_invalid;
-  case Type_type: return Coercion_invalid;
+  case Type_type:
+  case Type_function:
+    return Coercion_invalid;
   default: break;
   }
 
@@ -364,6 +366,10 @@ b32 check_type_for_op_negate(TypeKey t) {
 }
 
 b8 is_type_comptime(TypeInterner *types, TypeKey t) {
+  if (key_is_nil(t)) {
+    return False;
+  }
+
   Type *p = types_get(types, t);
   switch (Cast(TypeKind, p->kind)) {
   case Type_comptime_int:
@@ -371,6 +377,21 @@ b8 is_type_comptime(TypeInterner *types, TypeKey t) {
     return True;
   case Type_array: return is_type_comptime(types, p->data.array.base_type);
   case Type_slice: return is_type_comptime(types, p->data.slice.base_type);
+  case Type_function: {
+    TypeFunction *func = &p->data.function;
+
+    if (is_type_comptime(types, func->return_type)) {
+      return True;
+    }
+
+    for (u32 i = 0; i < func->param_count; i++) {
+      if (is_type_comptime(types, func->param_types[i])) {
+        return True;
+      }
+    }
+
+    return False;
+  }
   default: return False;
   }
 }

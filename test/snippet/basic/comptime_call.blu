@@ -1,0 +1,33 @@
+mod main
+
+main := ||: i32 {
+  y: i32 = comptime get()
+  #debug(y)
+  #debug(comptime fib(15))
+  #debug(comptime sum_to(10))
+  #debug(comptime add(get(), add(2, 3)))
+  #debug(comptime is_even(7))
+  #debug(add(4, 5))
+  0
+}
+
+get := ||: i32 1
+
+add := |a: i32, b: i32|: i32 { a + b }
+
+fib := |n: i32|: i32 {
+  if n < 2 do n else fib(n - 1) + fib(n - 2)
+}
+
+sum_to := |n: i32|: i32 {
+  mut i: i32 = 0
+  mut total: i32 = 0
+  while i < n {
+    i += 1
+    total += i
+  }
+  total
+}
+
+is_even := |n: i32|: bool { if n == 0 do true else is_odd(n - 1) }
+is_odd := |n: i32|: bool { if n == 0 do false else is_even(n - 1) }
