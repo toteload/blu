@@ -106,7 +106,7 @@ void test_keywords_and_identifiers(TestResult *test, TokenizeContext *context) {
     Tok_keyword_and, Tok_keyword_or, Tok_keyword_defer, Tok_keyword_const,
     Tok_keyword_cast, Tok_keyword_bitcast, Tok_keyword_as, Tok_keyword_mod,
     Tok_keyword_inline);
-  Assert_kinds("#debug",  Tok_builtin_debug);
+  Assert_kinds("dbg",     Tok_keyword_dbg);
   Assert_kinds("returns", Tok_identifier);   // keyword is a prefix, not a full match
 }
 

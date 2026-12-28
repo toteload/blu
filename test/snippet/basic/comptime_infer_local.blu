@@ -9,6 +9,6 @@ SUM : i64 = {
 }
 
 main := ||: i32 {
-  #debug(SUM)
+  dbg SUM
   0
 }

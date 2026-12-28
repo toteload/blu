@@ -396,6 +396,16 @@ SRef gen_code(CodeGen *gen, CodeGenContext *ctx, AstKey idx_ast, SRef type_desti
     return gen_comptime_code(gen, ctx, *value, type_destination);
   } break;
 
+  case Ast_dbg: {
+    AstKey e = *Cast(AstKey *, ast_data(ast, idx_ast));
+    SRef val = sir_builder_add_as(builder, type_destination, gen_code(gen, ctx, e, type_destination), source_idx, e);
+
+    InstructionOffset inst = sir_builder_add(builder, SIR_dbg, source_idx, idx_ast);
+    sir_builder_set_data(builder, inst, sref_to_u32(val));
+
+    return sref_from_instruction(inst);
+  } break;
+
   case Ast_as:
   case Ast_cast: {
     AstCast *cast = ast_data(ast, idx_ast);
@@ -720,16 +730,6 @@ SRef gen_code(CodeGen *gen, CodeGenContext *ctx, AstKey idx_ast, SRef type_desti
   case Ast_builtin: {
     AstBuiltin *builtin = ast_data(ast, idx_ast);
     switch (Cast(BuiltinKind, builtin->kind)) {
-    case Builtin_debug: {
-      AstKey e = builtin->args[0];
-      SRef val = sir_builder_add_as(builder, type_destination, gen_code(gen, ctx, e, type_destination), source_idx, e);
-
-      InstructionOffset inst_debug = sir_builder_add(builder, SIR_builtin_debug, source_idx, idx_ast);
-      sir_builder_set_data(builder, inst_debug, sref_to_u32(val));
-
-      return sref_from_instruction(inst_debug);
-    } break;
-
     case Builtin_len: {
       SRef val = gen_code(gen, ctx, builtin->args[0], SREF_NIL);
 

@@ -1,4 +1,3 @@
-- [ ] comptime function calls
 - [ ] Add `comptime` qualifier to function parameters.
   - comptime parameters and caching function specializations
 
@@ -33,7 +32,6 @@
   - Includes indexing of slices.
   - Includes coercion of array to slice.
 - [ ] `test\basic\defer.blu`
-- [ ] Add assign of variables.
 
 
 ## Control flow
@@ -45,9 +43,7 @@
 ## Types
 
 - [ ] `struct` type
-- [ ] optional types.
-  - Analyze the type which is made optional for niche values.
-- [ ] Add `distinct` qualifier.
+- [ ] `distinct` qualifier?
 - [ ] Arbitrary size integers
 - [ ] Integer range.
   - `a..b` exclusive range. `a..=b` inclusive range.

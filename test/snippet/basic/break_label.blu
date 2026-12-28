@@ -2,7 +2,7 @@ mod main
 
 main := ||: i32 {
   x: i32 = ::b { if yes() { break ::b 1 } 2 }
-  #debug(x)
+  dbg x
   mut i: i32 = 0
   ::outer while i < 10 {
     mut j: i32 = 0
@@ -12,7 +12,7 @@ main := ||: i32 {
     }
     i += 1
   }
-  #debug(i)
+  dbg i
   0
 }
 

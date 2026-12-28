@@ -4,7 +4,7 @@ main := ||: i32 {
   a: i32 = 11
   z := get_zero()
   r: i32 = a % z
-  #debug(r)
+  dbg r
   0
 }
 

@@ -6,22 +6,22 @@ main := ||: i32 {
 
   // Comptime operand: the cast is folded away, no residual instruction.
   a: u8 = 200
-  #debug(cast(i32) a)
+  dbg cast(i32) a
 
   // Narrowing is allowed as long as the value fits in the destination type.
   b: i32 = 250
-  #debug(cast(u8) b)
+  dbg cast(u8) b
 
   // Signedness changes are allowed too, under the same range check.
   c: i32 = 7
-  #debug(cast(usize) c)
+  dbg cast(usize) c
 
   // Runtime operand: lowered to a residual int_cast that range checks at execution time.
   n: i32 = cast(i32) s[i]
-  #debug(n)
+  dbg n
 
   m: i32 = n - 9
-  #debug(cast(u8) m)
+  dbg cast(u8) m
 
   0
 }

@@ -2,6 +2,6 @@ mod main
 
 main := ||: i32 {
   x: u8 = cast(u8) 300
-  #debug(x)
+  dbg x
   0
 }

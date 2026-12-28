@@ -1,3 +1,3 @@
-[error] test/snippet/error/array_size_bool.blu:4:10: Cannot coerce value of type bool to type usize
-    4 |   #debug([true]u8)
-      |          ^
+[error] test/snippet/error/array_size_bool.blu:4:7: Cannot coerce value of type bool to type usize
+    4 |   dbg [true]u8
+      |       ^

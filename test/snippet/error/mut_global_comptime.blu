@@ -10,7 +10,7 @@ Z : i32 = ::b {
 }
 
 main := ||: i32 {
-  #debug(Y)
-  #debug(Z)
+  dbg Y
+  dbg Z
   0
 }

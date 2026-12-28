@@ -1,6 +1,6 @@
 mod main
 
 main := ||: i32 {
-  #debug([true]u8)
+  dbg [true]u8
   0
 }

@@ -3,23 +3,23 @@ mod main
 main := ||: i32 {
   a := id_i32(11)
   p: i32 = a % 4
-  #debug(p)
+  dbg p
 
   d := id_i32(-4)
   q: i32 = a % d
-  #debug(q)
+  dbg q
 
   n := id_i32(-11)
   r: i32 = n % 4
-  #debug(r)
+  dbg r
 
   u := id_usize(11)
   v: usize = u % 4
-  #debug(v)
+  dbg v
 
   mut c := id_i32(100)
   c %= 30
-  #debug(c)
+  dbg c
 
   0
 }

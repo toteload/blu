@@ -9,7 +9,7 @@ LIMIT : i32 = helper(100)
 helper := |n: i32|: i32 { n * 2 }
 
 main := ||: i32 {
-  #debug(X)
-  #debug(outer(3))
+  dbg X
+  dbg outer(3)
   0
 }

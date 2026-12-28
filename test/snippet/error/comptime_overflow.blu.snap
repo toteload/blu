@@ -1,3 +1,3 @@
-[error] test/snippet/error/comptime_overflow.blu:6:12: Result of this operation overflows its type u8
-    6 |   #debug(X + 56)
-      |            ^
+[error] test/snippet/error/comptime_overflow.blu:6:9: Result of this operation overflows its type u8
+    6 |   dbg X + 56
+      |         ^

@@ -750,7 +750,6 @@ internal b32 parse_base_expression(Parser *parser, AstKey *out) {
   case Tok_literal_string: Try(parse_literal(parser, &base, Ast_literal_string)); break;
   case Tok_literal_u8_string: Try(parse_literal(parser, &base, Ast_literal_u8_string)); break;
   case Tok_bar:            Try(parse_function(parser, &base));       break;
-  case Tok_builtin_debug:  Try(parse_builtin(parser, Tok_builtin_debug, Builtin_debug, &base));  break;
   case Tok_builtin_len:    Try(parse_builtin(parser, Tok_builtin_len, Builtin_len, &base));  break;
   case Tok_keyword_break:  Try(parse_break_or_continue(parser, Tok_keyword_break, Ast_break, &base));          break;
   case Tok_keyword_continue: Try(parse_break_or_continue(parser, Tok_keyword_continue, Ast_continue, &base));    break;
@@ -813,6 +812,7 @@ internal b32 parse_base_expression(Parser *parser, AstKey *out) {
     Try(parse_type(parser, &base));
   } break;
 
+  case Tok_keyword_dbg:
   case Tok_keyword_comptime: {
     AstKey ast_index = node_alloc(parser);
     TokenOffset start = parser->at;
@@ -823,7 +823,7 @@ internal b32 parse_base_expression(Parser *parser, AstKey *out) {
 
     Try(parse_expression(parser, value));
 
-    *node_kind(parser, ast_index) = Ast_comptime;
+    *node_kind(parser, ast_index) = (tok == Tok_keyword_dbg) ? Ast_dbg : Ast_comptime;
     *node_span(parser, ast_index) = (SpanToken){ .start = start, .end = parser->at, };
 
     base = ast_index;

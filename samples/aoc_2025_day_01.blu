@@ -3,17 +3,17 @@ mod main
 main: = ||: i32 {
   text: []u8 = "L68 L30 R48 L5 R60 L55 L1 L99 R14 L82 " // needs a space at the end
 
-  count: i32 = 0
-  pcount: i32 = 0
-  dial: i32 = 50
+  mut count: i32 = 0
+  mut pcount: i32 = 0
+  mut dial: i32 = 50
 
-  i: usize = 0
+  mut i: usize = 0
   while i < #len(text) {
     sign: i32 = if text[i] == u8"L" do -1 else 1
 
     i += 1
 
-    n: i32 = 0
+    mut n: i32 = 0
 
     while text[i] >= u8"0" and text[i] <= u8"9" {
       n *= 10
@@ -30,7 +30,7 @@ main: = ||: i32 {
 
     if dial < 0 {
       dial += 100
-      pcount += !was_on_zero
+      pcount += cast(i32) !was_on_zero
     }
 
     if dial >= 100 {
@@ -54,6 +54,6 @@ main: = ||: i32 {
     }
   }
 
-  #debug(count) // should be 3
-  #debug(pcount) // should be 6
+  dbg count // should be 3
+  dbg pcount // should be 6
 }

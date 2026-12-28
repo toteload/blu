@@ -1,6 +1,6 @@
 mod main
 
 main := ||: i32 {
-  #debug("hi"[5])
+  dbg "hi"[5]
   0
 }

@@ -6,21 +6,21 @@ Y : i32 = 4
 mut C : i64 = 0
 
 main := ||: i32 {
-  #debug(X)
+  dbg X
   X = 5
-  #debug(X)
+  dbg X
   X += 10
-  #debug(X)
+  dbg X
   bump()
-  #debug(X)
-  #debug(Y)
+  dbg X
+  dbg Y
 
   mut i: i32 = 0
   while i < 5 {
     C += as(i64) i
     i += 1
   }
-  #debug(C)
+  dbg C
 
   0
 }

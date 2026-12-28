@@ -20,7 +20,7 @@ main := ||: i32 {
     mut x: i32 = ::b { break ::b 1 }
     n += x + i
   }
-  #debug(CT)
-  #debug(n)
+  dbg CT
+  dbg n
   0
 }

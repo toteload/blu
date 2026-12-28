@@ -3,6 +3,6 @@ mod main
 main := ||: i32 {
   s: []u8 = "9"
   x: i32 = cast(i32) s
-  #debug(x)
+  dbg x
   0
 }

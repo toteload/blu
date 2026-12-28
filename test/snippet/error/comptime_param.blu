@@ -1,7 +1,7 @@
 mod main
 
 add := |p: i32|: i32 {
-  comptime { #debug(p) 0 }
+  comptime { dbg p 0 }
   p
 }
 

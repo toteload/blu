@@ -6,5 +6,5 @@ main := ||: i32 {
     i += 1
   }
 
-  #debug(i)
+  dbg i
 }

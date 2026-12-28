@@ -32,14 +32,14 @@ typedef enum {
   Ast_as,
   Ast_continue,
   Ast_comptime,
+  Ast_dbg,
 
   // Make sure to update Ast_kind_max when you update this enum!
 } AstKind;
 
-#define Ast_kind_max (Ast_comptime + 1)
+#define Ast_kind_max (Ast_dbg + 1)
 
 typedef enum {
-  Builtin_debug,
   Builtin_len,
 } BuiltinKind;
 

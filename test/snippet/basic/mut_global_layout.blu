@@ -8,9 +8,9 @@ main := ||: i32 {
   B -= 1
   A += 1
   i: usize = 1
-  #debug(A)
-  #debug(B)
-  #debug(S[i])
-  #debug(#len(S))
+  dbg A
+  dbg B
+  dbg S[i]
+  dbg #len(S)
   0
 }

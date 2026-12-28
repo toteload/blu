@@ -11,8 +11,8 @@ main := ||: i32 {
   x := 5
   T := i32
   y: T = comptime x + 1
-  #debug(y)
-  #debug(X)
+  dbg y
+  dbg X
   z: i32 = comptime ::b {
     mut i: i32 = 0
     while true {
@@ -21,6 +21,6 @@ main := ||: i32 {
     }
     0
   }
-  #debug(z)
+  dbg z
   0
 }

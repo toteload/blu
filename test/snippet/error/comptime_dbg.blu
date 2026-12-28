@@ -1,5 +1,6 @@
 mod main
 
 main := ||: i32 {
-  #debug(0)
+  comptime { dbg 1 0 }
+  0
 }

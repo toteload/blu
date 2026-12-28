@@ -13,7 +13,7 @@ BASE : i64 = {
   b
 }
 main := ||: i32 {
-  #debug(SUM)
-  #debug(BASE)
+  dbg SUM
+  dbg BASE
   0
 }

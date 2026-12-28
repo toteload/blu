@@ -13,15 +13,15 @@ I : i64 = 9000000000 * 2
 J : bool = 2 + 2 == 4
 
 main: () i32 = || {
-  #debug(A)
-  #debug(B)
-  #debug(C)
-  #debug(D)
-  #debug(E)
-  #debug(F)
-  #debug(G)
-  #debug(H)
-  #debug(I)
-  #debug(J)
+  dbg A
+  dbg B
+  dbg C
+  dbg D
+  dbg E
+  dbg F
+  dbg G
+  dbg H
+  dbg I
+  dbg J
   0
 }

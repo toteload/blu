@@ -16,9 +16,9 @@ double := |n: comptime_int|: comptime_int { n * 2 }
 main := ||: i32 {
   T := comptime pick(true)
   x: T = 7
-  #debug(A)
-  #debug(B)
-  #debug(N)
-  #debug(x)
+  dbg A
+  dbg B
+  dbg N
+  dbg x
   0
 }

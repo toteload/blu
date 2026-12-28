@@ -7,7 +7,7 @@ X : i32 = {
 }
 
 main := ||: i32 {
-  #debug(X)
+  dbg X
   0
 }
 

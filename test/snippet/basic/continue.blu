@@ -8,7 +8,7 @@ main := ||: i32 {
     if i % 2 == 0 { continue }
     odd += 1
   }
-  #debug(odd)
+  dbg odd
   mut n: i32 = 0
   mut j: i32 = 0
   ::outer while j < 3 {
@@ -20,12 +20,12 @@ main := ||: i32 {
       n += 1
     }
   }
-  #debug(n)
+  dbg n
   mut m: i32 = 0
   while m < 4 {
     m += 1
     continue
   }
-  #debug(m)
+  dbg m
   0
 }

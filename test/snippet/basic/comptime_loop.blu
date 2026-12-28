@@ -35,8 +35,8 @@ FOUND : i64 = ::f {
 }
 
 main := ||: i32 {
-  #debug(SUM)
-  #debug(FIRST)
-  #debug(FOUND)
+  dbg SUM
+  dbg FIRST
+  dbg FOUND
   0
 }

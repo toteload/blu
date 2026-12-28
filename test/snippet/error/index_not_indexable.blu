@@ -2,6 +2,6 @@ mod main
 
 main := ||: i32 {
   x: i32 = 1
-  #debug(x[0])
+  dbg x[0]
   0
 }

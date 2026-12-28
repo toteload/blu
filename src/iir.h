@@ -56,7 +56,7 @@ typedef enum {
   IIR_int_cmp_ge,
   IIR_int_cmp_lt,
   IIR_int_cmp_le,
-  IIR_builtin_debug, // contains IRef
+  IIR_dbg, // contains IRef
   IIR_builtin_len, // contains IRef to a slice
   IIR_index, // references IIrBinary, lhs is an array or slice
   IIR_global, // contains DeclarationKey

@@ -277,7 +277,7 @@ internal u32 step(Interpreter *in) {
     f->pc += 1;
   } break;
 
-  case IIR_builtin_debug: {
+  case IIR_dbg: {
     void *p = resolve(in, f, iir_chunk_ref(f->chunk, pc));
     copy_value(local, p, size_info.size);
     print_value_raw(stdout, in->compiler, 0, type, p);

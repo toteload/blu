@@ -332,7 +332,6 @@ internal u32 next(Tokenizer *tokenizer, u8 *kind, SpanU32 *span) {
     }
 
     if (c == '#') {
-      Return_if_match("#debug", Tok_builtin_debug);
       Return_if_match("#len", Tok_builtin_len);
 
       Message_error(
@@ -366,6 +365,7 @@ internal u32 next(Tokenizer *tokenizer, u8 *kind, SpanU32 *span) {
     Return_if_match("mod",      Tok_keyword_mod);
     Return_if_match("mut",      Tok_keyword_mut);
     Return_if_match("comptime", Tok_keyword_comptime);
+    Return_if_match("dbg",      Tok_keyword_dbg);
     Return_if_match("inline",   Tok_keyword_inline);
     // clang-format on
 
@@ -542,10 +542,10 @@ char const *token_kind_string_literals[Tok_kind_max] = {
   "mod",
   "mut",
   "comptime",
+  "dbg",
   "inline",
   "identifier",
   "label",
-  "#debug",
   "#len",
   "line comment",
   "newline",

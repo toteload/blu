@@ -4,7 +4,7 @@
 mod main
 
 main := ||: i32 {
-  #debug(0)
+  dbg 0
 }
 ```
 
@@ -70,6 +70,11 @@ main := ||: i32 {
 
 `#len` can be used on arrays and slices and returns their size as a `usize`.
 
-`#debug` can be used on any value and will print it to stdout and returns the same value again.
+## Debug printing
+
+`dbg` can be used on any value and will print it to stdout and returns the same value again.
 It is used for debugging and getting output.
+
+`dbg` is a prefix operator that binds weaker than any binary operator, so `dbg a + b` prints the sum.
+Use braces to print only a part of an expression: `{dbg a} + b`.
 

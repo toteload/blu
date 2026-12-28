@@ -50,7 +50,7 @@ typedef enum {
   SIR_index,
   SIR_negate,            // contains SRef
   SIR_not,               // contains SRef
-  SIR_builtin_debug,     // contains SRef
+  SIR_dbg,               // contains SRef
   SIR_builtin_len,       // contains SRef to an array or slice
   SIR_comptime_block,    // contains instruction count of block
   SIR_comptime_capture,

@@ -2,6 +2,6 @@ mod main
 
 main := ||: i32 {
   b: bool = true
-  #debug(-b)
+  dbg -b
   0
 }

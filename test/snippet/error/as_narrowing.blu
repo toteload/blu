@@ -3,6 +3,6 @@ mod main
 N : i32 = 4
 
 main: () i32 = || {
-  #debug(as(u8) N)
+  dbg as(u8) N
   0
 }

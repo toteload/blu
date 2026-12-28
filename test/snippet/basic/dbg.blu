@@ -1,0 +1,14 @@
+mod main
+
+main := ||: i32 {
+  a: i32 = 2
+  b: i32 = dbg a + 3 * 4
+  c: i32 = {dbg a} + b
+  dbg c == 16 and true
+  d: i32 = 1 + dbg a + b
+  dbg d
+  mut e: i32 = 0
+  e = dbg a - 1
+  dbg e
+  dbg 0
+}

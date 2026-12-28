@@ -1469,7 +1469,7 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
     s->pc += 1;
   } break;
 
-  case SIR_builtin_debug: {
+  case SIR_dbg: {
     if (frame_is_comptime(f)) {
       Message_error(
         ctx->msg_sink,
@@ -1478,7 +1478,7 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
           .decl_idx = state->frame->decl,
           .data.offset = pc,
         },
-        string_lit("#debug cannot be used at comptime")
+        string_lit("dbg cannot be used at comptime")
       );
       return (StepResult){ .kind = Step_error };
     }
@@ -1491,7 +1491,7 @@ internal StepResult step(SpecializerContext *ctx, Specializer *state) {
 
     IRef val = resolve(f, ref);
 
-    InstructionOffset inst = iir_builder_add(builder, IIR_builtin_debug, f->chunk->sources[pc]);
+    InstructionOffset inst = iir_builder_add(builder, IIR_dbg, f->chunk->sources[pc]);
     iir_builder_set_type(builder, inst, type);
     iir_builder_set_data(builder, inst, iref_to_u32(val));
 

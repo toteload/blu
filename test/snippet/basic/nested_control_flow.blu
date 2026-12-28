@@ -16,15 +16,15 @@ main: () i32 = || {
       n += 10
     }
   }
-  #debug(i)
-  #debug(n)
-  #debug(A)
-  #debug(B)
-  #debug(C)
-  #debug(true and yes())
-  #debug(false and yes())
-  #debug(true or no())
-  #debug(false or no())
+  dbg i
+  dbg n
+  dbg A
+  dbg B
+  dbg C
+  dbg true and yes()
+  dbg false and yes()
+  dbg true or no()
+  dbg false or no()
   0
 }
 

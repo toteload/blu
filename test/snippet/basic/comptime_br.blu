@@ -4,7 +4,7 @@ N : i32 = ::o { if true { break ::o 10 }  20 }
 M : i32 = if true do 1 else 2
 
 main: () i32 = || {
-  #debug(N)
-  #debug(M)
+  dbg N
+  dbg M
   0
 }

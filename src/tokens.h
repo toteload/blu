@@ -65,13 +65,13 @@ typedef enum {
   Tok_keyword_mod,
   Tok_keyword_mut,
   Tok_keyword_comptime,
+  Tok_keyword_dbg,
 
   Tok_keyword_inline,
 
   Tok_identifier,
   Tok_label,
 
-  Tok_builtin_debug,
   Tok_builtin_len,
 
   Tok_line_comment,

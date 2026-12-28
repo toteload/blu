@@ -3,7 +3,7 @@ mod main
 X : i32 = get()
 
 main := ||: i32 {
-  #debug(X)
+  dbg X
   0
 }
 

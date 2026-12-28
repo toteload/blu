@@ -274,7 +274,7 @@ void print_sir_chunk(FILE *out, Compiler *compiler, SIrChunk *chunk) {
       fprintf(out, "%%%u", data);
     } break;
 
-    case SIR_builtin_debug:
+    case SIR_dbg:
     case SIR_builtin_len:
     case SIR_ret:
     case SIR_load:
@@ -416,7 +416,7 @@ void print_iir_chunk(FILE *out, Compiler *compiler, IIrChunk *chunk) {
     case IIR_int_cast_check:
     case IIR_load:
     case IIR_ret:
-    case IIR_builtin_debug:
+    case IIR_dbg:
     case IIR_builtin_len: {
       fputs(" ", out);
       print_iref(out, compiler, iir_chunk_ref(chunk, i));

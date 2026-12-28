@@ -1,7 +1,7 @@
 mod main
 
 main := ||: i32 {
-  #debug(if yes() do 1 else 2)
+  dbg if yes() do 1 else 2
   0
 }
 

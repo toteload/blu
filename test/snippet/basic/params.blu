@@ -1,13 +1,13 @@
 mod main
 
 main := ||: i32 {
-  #debug(inc(3))
-  #debug(add(3, 4))
-  #debug(add(inc(1), mul(2, 5)))
-  #debug(apply_twice(7))
-  #debug(first(11, 22))
-  #debug(second(11, 22))
-  #debug(annotated(20, 3))
+  dbg inc(3)
+  dbg add(3, 4)
+  dbg add(inc(1), mul(2, 5))
+  dbg apply_twice(7)
+  dbg first(11, 22)
+  dbg second(11, 22)
+  dbg annotated(20, 3)
 }
 
 inc := |a: i32|: i32 { a + 1 }
