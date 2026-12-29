@@ -1,0 +1,8 @@
+mod main
+
+f := |comptime n: u8|: u8 { n }
+
+main := ||: i32 {
+  f(300)
+  0
+}

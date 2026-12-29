@@ -1,8 +1,11 @@
-- [ ] Add `comptime` qualifier to function parameters.
-  - comptime parameters and caching function specializations
+- [ ] Dependent signatures: `|comptime T: type, x: T|: T`.
 
 ## ---
 
+- [ ] Add new token `no-space-paren-open` that is a `(` that does not have whitespace before it.
+      This can then be used for function calls and parentheses are then free again for grouping expressions.
+      This means that function calls must always have function expression 'attached' to the opening parentheses.
+      So `foo (x)` means expression `foo` followed by expression `(x)` and `foo(x)` means call `foo` with `x`.
 - [ ] Array literals. Decide on syntax.
 - [ ] Add `[]mut T` slices.
 - [ ] Add pointers and mut pointers
@@ -59,8 +62,6 @@
   - You can 'size' an enum through integer refinement, e.g. `u32(Direction) dir`.
 - [ ] Floating point type
 - [ ] Add flow typing. is this that useful?
-
-- pointer to member of a struct. `PtrY := *{struct { x: i32, y: i32 }}.y` this type is only allowed to point to y member.
 
 
 ## Metaprogramming

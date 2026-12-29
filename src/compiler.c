@@ -8,6 +8,9 @@
 #include "iir.h"
 #include "print.h"
 
+#define XXH_INLINE_ALL
+#include "xxhash.h"
+
 #include <stdarg.h>
 
 #define SEGMENTLIST_NAME SourceList
@@ -45,6 +48,30 @@
 #define SEGMENTLIST_LINKAGE internal
 #define SEGMENTLIST_OUTPUT_DEFINITIONS
 #include "segment_list.h"
+
+internal usize call_key_size(CallKey *key) {
+  return sizeof(CallKey) + key->arg_count * sizeof(ValueKey);
+}
+
+internal u32 hash_call_key(void *context, CallKey *key) {
+  Unused(context);
+  return XXH32(key, call_key_size(key), 0);
+}
+
+internal b32 cmp_call_key(void *context, CallKey *a, CallKey *b) {
+  Unused(context);
+  return a->arg_count == b->arg_count && memcmp(a, b, call_key_size(a)) == 0;
+}
+
+#define HASHMAP_NAME            CallCache
+#define HASHMAP_KEY_TYPE        CallKeyPtr
+#define HASHMAP_VALUE_TYPE      ValueKey
+#define HASHMAP_FUNCTION_PREFIX calls
+#define HASHMAP_LINKAGE         internal
+#define HASHMAP_HASH_FN         hash_call_key
+#define HASHMAP_KEY_COMPARE_FN  cmp_call_key
+#define HASHMAP_OUTPUT_DEFINITIONS
+#include "hashmap.h"
 
 internal void *
 cstd_alloc_fn(void *ctx, void *p, usize old_byte_size, usize new_byte_size, u32 align) {
@@ -152,6 +179,11 @@ void compiler_init(Compiler *compiler, CLIOptions *options) {
   functions_push(&compiler->functions, &compiler->arena);
   stubs_push(&compiler->stubs, &compiler->arena);
 
+  calls_init(&compiler->calls, &(HashMapOptions){
+    .allocator = cstd_allocator,
+    .initial_size = 32,
+  });
+
   strings_init(
     &compiler->strings,
     &(InternerOptions){
@@ -206,6 +238,7 @@ void compiler_init(Compiler *compiler, CLIOptions *options) {
 }
 
 void compiler_deinit(Compiler *compiler) {
+  calls_deinit(&compiler->calls);
   arena_deinit(&compiler->arena);
   arena_deinit(&compiler->scratch);
   arena_deinit(&compiler->memory);
@@ -245,6 +278,21 @@ StubKey compiler_add_stub(Compiler *compiler, DeclarationKey decl, InstructionOf
 
 Stub *compiler_get_stub(Compiler *compiler, StubKey key) {
   return stubs_ptr_at_unchecked(&compiler->stubs, key.x);
+}
+
+ValueKey compiler_find_call(Compiler *compiler, CallKey *key) {
+  ValueKey *val = calls_find(&compiler->calls, key);
+  return is_null(val) ? (ValueKey){0} : *val;
+}
+
+CallKey *compiler_cache_call(Compiler *compiler, CallKey *key, ValueKey val) {
+  usize size = call_key_size(key);
+  CallKey *copy = arena_push(&compiler->arena, size, Align_of(CallKey));
+  memcpy(copy, key, size);
+
+  calls_insert(&compiler->calls, copy, val);
+
+  return copy;
 }
 
 void compiler_print_all_messages(Compiler *compiler) {

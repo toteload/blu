@@ -1,0 +1,46 @@
+mod main
+
+pow := |comptime n: i32, x: i32|: i32 {
+  if n == 0 do 1 else x * pow(n - 1, x)
+}
+
+fib := |n: i32|: i32 {
+  if n < 2 do n else fib(n - 1) + fib(n - 2)
+}
+
+only := |comptime n: i32|: i32 { n * 2 }
+
+convert := |comptime T: type, x: i32|: i64 {
+  y: T = x
+  as(i64) y
+}
+
+apply := |comptime f: (i32) i32, x: i32|: i32 { f(f(x)) }
+
+twice := |comptime f: (comptime i32, i32) i32, x: i32|: i32 { f(2, x) + f(3, x) }
+
+inc := |x: i32|: i32 { x + 1 }
+
+hinted: (comptime i32, i32) i32 = |n, x| { {comptime n * 10} + x }
+
+middle := |a: i32, comptime n: i32, b: i32|: i32 { a * n - b }
+
+main := ||: i32 {
+  mut x: i32 = 3
+  dbg pow(2, x)
+  dbg pow(fib(4), x)
+  dbg only(fib(6))
+  dbg convert(i64, x)
+  dbg convert(if true do i32 else i64, x)
+  dbg apply(inc, x)
+  dbg apply(|a: i32|: i32 { a * a }, x)
+  dbg twice(pow, x)
+  dbg hinted(7, x)
+  dbg middle(x, 4, pow(1, x))
+  known := 5
+  dbg pow({ mut i: i32 = 0 while i < 3 { i += 1 } i }, known)
+  dbg pow({ 2 }, { x = 4 x })
+  dbg comptime {pow(3, 2) + only(4)}
+  dbg comptime twice(pow, 2)
+  0
+}

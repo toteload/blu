@@ -20,7 +20,7 @@
 // clang-format off
 typedef enum {
   SIR_func,              // references SIrFunc
-  SIR_param,             // contains no data
+  SIR_param,
   SIR_alloc,             // contains SRef to a type
   SIR_load,
   SIR_store,             // references SIrStore
@@ -53,12 +53,12 @@ typedef enum {
   SIR_dbg,               // contains SRef
   SIR_builtin_len,       // contains SRef to an array or slice
   SIR_comptime_block,    // contains instruction count of block
-  SIR_comptime_capture,
   SIR_get_decl_value,    // contains DeclarationKey
   SIR_as,                // references SIrCast
   SIR_cast,              // references SIrCast
   SIR_unify,             // references SIrUnify
   SIR_type,              // references SIrType
+  SIR_type_function,     // references SIrTypeFunction
   SIR_typeof,            // contains SRef
   SIR_base_type,         // contains SRef
   SIR_typeof_param,      // references SIrTypeofParam
@@ -73,6 +73,7 @@ typedef struct {
 
 typedef struct {
   u32 instruction_count;
+  u32 comptime_params;
   u32 param_count;
   InstructionOffset body;
   SRef type_hint;
@@ -94,9 +95,15 @@ typedef struct {
 } SIrBr;
 
 typedef struct {
+  InstructionOffset end;
+  SRef value;
+} SIrArg;
+
+typedef struct {
+  u32 instruction_count;
   SRef func;
   u32 arg_count;
-  SRef args[];
+  SIrArg args[];
 } SIrCall;
 
 // Unify must result in a valid type otherwise it is considered an error.
@@ -117,6 +124,13 @@ typedef struct {
   u32 arg_count;
   SRef args[];
 } SIrType;
+
+typedef struct {
+  SRef return_type;
+  u32 comptime_params;
+  u32 param_count;
+  SRef param_types[];
+} SIrTypeFunction;
 
 typedef struct {
   SRef function_type;

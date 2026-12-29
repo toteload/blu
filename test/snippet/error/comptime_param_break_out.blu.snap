@@ -1,0 +1,3 @@
+[error] test/snippet/error/comptime_param_break_out.blu:6:20: Cannot jump out of a comptime expression
+    6 |   while true { f({ break }) }
+      |                    ^^^^^

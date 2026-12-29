@@ -265,9 +265,40 @@ internal b32 consume_if_match(Parser *parser, u8 token_kind_match) {
 
 typedef b32 (*ParseItemFn)(Parser *parser, AstKey *out);
 
+internal b32 parse_param_qualifier(Parser *parser, u32 param_index, u32 *comptime_params) {
+  if (param_index >= MAX_PARAM_COUNT) {
+    Message_error(
+      parser->msg_sink,
+      (MessageLocation){ .kind = MessageLocation_token_index, .data.token_index = parser->at },
+      string_lit("A function cannot have more than %u64 parameters"),
+      Cast(u64, MAX_PARAM_COUNT)
+    );
+    return False;
+  }
+
+  TokenOffset qualifier = parser->at;
+  if (!consume_if_match(parser, Tok_keyword_comptime)) {
+    return True;
+  }
+
+  if (param_index >= MAX_COMPTIME_PARAM_COUNT) {
+    Message_error(
+      parser->msg_sink,
+      (MessageLocation){ .kind = MessageLocation_token_index, .data.token_index = qualifier },
+      string_lit("Only the first %u64 parameters of a function can be 'comptime'"),
+      Cast(u64, MAX_COMPTIME_PARAM_COUNT)
+    );
+    return False;
+  }
+
+  *comptime_params |= 1u << param_index;
+
+  return True;
+}
+
 // Allows for an optional trailing comma
 internal b32 parse_comma_separated_items_until(
-  Parser *parser, AstKeyList *items, ParseItemFn parse, u8 terminator
+  Parser *parser, AstKeyList *items, ParseItemFn parse, u8 terminator, u32 *comptime_params
 ) {
   u8 tok;
   Try(peek_or_error(parser, &tok));
@@ -278,6 +309,10 @@ internal b32 parse_comma_separated_items_until(
   }
 
   while (True) {
+    if (!is_null(comptime_params)) {
+      Try(parse_param_qualifier(parser, items->len, comptime_params));
+    }
+
     AstKey *item = list_push(items, parser->scratch);
     Try(parse(parser, item));
 
@@ -453,7 +488,7 @@ internal b32 parse_type(Parser *parser, AstKey *out) {
     AstTypeFunctionTmp *type_function = node_push_data(parser, AstTypeFunctionTmp, idx);
     zero_struct(AstTypeFunctionTmp, type_function);
 
-    Try(parse_comma_separated_items_until(parser, &type_function->param_types, parse_type, Tok_paren_close));
+    Try(parse_comma_separated_items_until(parser, &type_function->param_types, parse_type, Tok_paren_close, &type_function->base.comptime_params));
 
     Try(parse_type(parser, &type_function->base.return_type));
 
@@ -573,7 +608,7 @@ internal b32 parse_function(Parser *parser, AstKey *out) {
   zero_struct(AstFunctionTmp, function);
 
   Try(expect_token(parser, Tok_bar));
-  Try(parse_comma_separated_items_until(parser, &function->params, parse_param, Tok_bar));
+  Try(parse_comma_separated_items_until(parser, &function->params, parse_param, Tok_bar, &function->base.comptime_params));
 
   if (consume_if_match(parser, Tok_colon)) {
     Try(parse_type(parser, &function->base.return_type));
@@ -924,7 +959,7 @@ internal b32 parse_base_expression(Parser *parser, AstKey *out) {
       AstCallTmp *call = node_push_data(parser, AstCallTmp, ast_index);
       call->base.callee = base;
       call->args        = (AstKeyList){0};
-      Try(parse_comma_separated_items_until(parser, &call->args, parse_expression, Tok_paren_close));
+      Try(parse_comma_separated_items_until(parser, &call->args, parse_expression, Tok_paren_close, Null));
 
       *node_kind(parser, ast_index) = Ast_call;
       *node_span(parser, ast_index) = (SpanToken){ .start = start, .end = parser->at, };

@@ -22,6 +22,8 @@ typedef enum {
   Scope_function,
   Scope_comptime_function,
   Scope_comptime_call,
+  Scope_call,
+  Scope_arg,
   Scope_block,
   Scope_condbr,
 } ScopeKind;
@@ -38,10 +40,6 @@ typedef struct {
       TypeKey result_type;
       ArenaSnapshot memory_snapshot;
     } comptime;
-
-    struct {
-      ArenaSnapshot scratch_snapshot;
-    } comptime_call;
 
     struct {
       StubKey stub;
@@ -75,6 +73,7 @@ b8 scope_kind_is_comptime(ScopeKind kind);
 #include "segment_list.h"
 
 #define MAX_COMPTIME_CALL_DEPTH 1024
+#define MAX_SPECIALIZATION_DEPTH 1024
 
 typedef struct Frame {
   struct Frame *caller;
@@ -86,6 +85,10 @@ typedef struct Frame {
   TypeKey *inst_types;
 
   ScopeStack scopes;
+
+  InstructionOffset return_value;
+  CallKey *call_key;
+  ArenaSnapshot scratch_snapshot;
 } Frame;
 
 b32    frame_is_comptime(Frame *frame);
@@ -95,6 +98,7 @@ Scope *frame_get_func_scope(Frame *f);
 typedef struct {
   Frame *frame;
   u32 frame_count;
+  u32 specialization_depth;
   struct {
     IIrBuilder builder;
   } function;
@@ -136,11 +140,12 @@ typedef struct {
     } resolve_decl;
     struct {
       StubKey stub;
+      u32 specialization_depth;
     } register_function;
   } data;
 } StepResult;
 
-void specializer_init_function(SpecializerContext *sp, Specializer *state, StubKey stub_key);
+void specializer_init_function(SpecializerContext *sp, Specializer *state, StubKey stub_key, u32 specialization_depth);
 
 StepResult run_toplevel_block(SpecializerContext *sp, Specializer *state);
 void specializer_resolve_decl(Specializer *state, ValueKey decl_val);

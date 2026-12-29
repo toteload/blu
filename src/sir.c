@@ -91,7 +91,8 @@ internal b32 sir_opcode_references_extra(u8 op) {
 internal u32 sir_flex_array_size(u8 op, void *payload) {
   switch (Cast(SIrOpcode, op)) {
   case SIR_type: return Cast(SIrType*, payload)->arg_count * sizeof(SRef);
-  case SIR_call: return Cast(SIrCall*, payload)->arg_count * sizeof(SRef);
+  case SIR_type_function: return Cast(SIrTypeFunction*, payload)->param_count * sizeof(SRef);
+  case SIR_call: return Cast(SIrCall*, payload)->arg_count * sizeof(SIrArg);
   default:      return 0;
   }
 }

@@ -160,7 +160,7 @@ void test_parse_binary_precedence(TestResult *test, ParserTestContext *context) 
 
 void test_parse_function(TestResult *test, ParserTestContext *context) {
   AstNodes ast;
-  b32 ok = do_parse(context, string_lit("mod main\nadd : (i32, i32) i32 = |a, b| { a + b }"), &ast);
+  b32 ok = do_parse(context, string_lit("mod main\nadd : (i32, comptime i32) i32 = |comptime a, b| { a + b }"), &ast);
 
   Test_assert(ok);
 
@@ -171,7 +171,11 @@ void test_parse_function(TestResult *test, ParserTestContext *context) {
   Test_assert_eq(ast_kind(&ast, decl->type), Ast_type_function);
   Test_assert_eq(ast_kind(&ast, decl->value), Ast_function);
 
+  AstTypeFunction *type = ast_data(&ast, decl->type);
+  Test_assert_eq(type->comptime_params, 2);
+
   AstFunction *fn = ast_data(&ast, decl->value);
+  Test_assert_eq(fn->comptime_params, 1);
   Test_assert_eq(fn->count, 2);
   Test_assert_eq(ast_kind(&ast, fn->params[0]), Ast_param);
   Test_assert_eq(ast_kind(&ast, fn->params[1]), Ast_param);

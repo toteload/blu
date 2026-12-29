@@ -77,6 +77,7 @@ typedef struct {
 
 typedef struct {
   AstKey return_type;
+  u32 comptime_params;
   u32 count;
   AstKey param_types[];
 } AstTypeFunction;
@@ -122,6 +123,7 @@ typedef struct {
 typedef struct {
   AstKey return_type;
   AstKey body;
+  u32      comptime_params;
   u32      count;
   AstKey params[];
 } AstFunction;

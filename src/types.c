@@ -92,6 +92,10 @@ internal b32 cmp_type(void *context, Type *a, Type *b) {
       return False;
     }
 
+    if (a->data.function.comptime_params != b->data.function.comptime_params) {
+      return False;
+    }
+
     for (u32 i = 0; i < a->data.function.param_count; i++) {
       if (!key_eq(a->data.function.param_types[i], b->data.function.param_types[i])) {
         return False;
@@ -146,6 +150,7 @@ internal u32 push_type_data(Arena *arena, Type *x) {
   } break;
   case Type_function: {
     Push_data(x->data.function.return_type);
+    Push_data(x->data.function.comptime_params);
     Push_data(x->data.function.param_count);
     for (u32 i = 0; i < x->data.function.param_count; i++) {
       Push_data(x->data.function.param_types[i]);
@@ -380,17 +385,7 @@ b8 is_type_comptime(TypeInterner *types, TypeKey t) {
   case Type_function: {
     TypeFunction *func = &p->data.function;
 
-    if (is_type_comptime(types, func->return_type)) {
-      return True;
-    }
-
-    for (u32 i = 0; i < func->param_count; i++) {
-      if (is_type_comptime(types, func->param_types[i])) {
-        return True;
-      }
-    }
-
-    return False;
+    return func->comptime_params != 0 || is_type_comptime(types, func->return_type);
   }
   default: return False;
   }
@@ -455,6 +450,9 @@ String write_type(Arena *arena, TypeInterner *types, TypeKey type) {
     for (u32 i = 0; i < t->data.function.param_count; i++) {
       if (i != 0) {
         len += arena_printf(arena, ", ").len;
+      }
+      if (is_param_comptime(t->data.function.comptime_params, i)) {
+        len += arena_printf(arena, "comptime ").len;
       }
       len += write_type(arena, types, t->data.function.param_types[i]).len;
     }

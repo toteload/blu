@@ -1,0 +1,6 @@
+[error] test/snippet/error/comptime_param_type_mismatch.blu:3:25: The signature of this function does not match its type hint
+    3 | f: (comptime i32) i32 = |n: i32| { n }
+      |                         ^
+[error] test/snippet/error/comptime_param_type_mismatch.blu:4:16: The signature of this function does not match its type hint
+    4 | g: (i32) i32 = |comptime n| { n }
+      |                ^

@@ -203,7 +203,7 @@ void print_sir_chunk(FILE *out, Compiler *compiler, SIrChunk *chunk) {
     } break;
     case SIR_func: {
       SIrFunc *func = extra;
-      fprintf(out, "instruction_count=%u body=%%%u type_hint=", func->instruction_count, func->body);
+      fprintf(out, "instruction_count=%u comptime_params=0x%x body=%%%u type_hint=", func->instruction_count, func->comptime_params, func->body);
       print_sref(out, compiler, func->type_hint);
       stack_push(&blocks, ((BlockPrint){ .count = func->instruction_count - 1, .at = 0 }));
     } break;
@@ -239,8 +239,7 @@ void print_sir_chunk(FILE *out, Compiler *compiler, SIrChunk *chunk) {
     } break;
 
     case SIR_negate:
-    case SIR_not:
-    case SIR_comptime_capture: {
+    case SIR_not: {
       print_sref(out, compiler, (SRef){data});
     } break;
 
@@ -267,9 +266,9 @@ void print_sir_chunk(FILE *out, Compiler *compiler, SIrChunk *chunk) {
       print_sref(out, compiler, br->value);
     } break;
 
+    case SIR_param:
     case SIR_return_type: break;
 
-    case SIR_param:
     case SIR_repeat: {
       fprintf(out, "%%%u", data);
     } break;
@@ -294,6 +293,7 @@ void print_sir_chunk(FILE *out, Compiler *compiler, SIrChunk *chunk) {
 
     case SIR_call: {
       SIrCall *call = extra;
+      fprintf(out, "count=%u ", call->instruction_count);
       print_sref(out, compiler, call->func);
       if (call->arg_count) {
         fputs(" ", out);
@@ -302,7 +302,13 @@ void print_sir_chunk(FILE *out, Compiler *compiler, SIrChunk *chunk) {
         if (j != 0) {
           fputs(", ", out);
         }
-        print_sref(out, compiler, call->args[j]);
+        fprintf(out, "{end=%%%u value=", call->args[j].end);
+        print_sref(out, compiler, call->args[j].value);
+        fputs("}", out);
+      }
+
+      if (call->instruction_count > 1) {
+        stack_push(&blocks, ((BlockPrint){ .count = call->instruction_count - 1, .at = 0 }));
       }
     } break;
 
@@ -328,28 +334,28 @@ void print_sir_chunk(FILE *out, Compiler *compiler, SIrChunk *chunk) {
     case SIR_type: {
       SIrType *type = extra;
       fprintf(out, "%s ", typekind_string(type->kind));
-      if (type->kind == Type_function) {
-        Assert(type->arg_count > 0);
-
-        fputs("(", out);
-        if (type->arg_count > 1) {
-          for (u32 j = 1; j < type->arg_count; j++) {
-            if (j != 1) {
-              fputs(", ", out);
-            }
-            print_sref(out, compiler, type->args[j]);
-          }
+      for (u32 j = 0; j < type->arg_count; j++) {
+        if (j != 0) {
+          fputs(", ", out);
         }
-        fputs(") ", out);
-        print_sref(out, compiler, type->args[type->arg_count-1]);
-      } else {
-        for (u32 j = 0; j < type->arg_count; j++) {
-          if (j != 0) {
-            fputs(", ", out);
-          }
-          print_sref(out, compiler, type->args[j]);
-        }
+        print_sref(out, compiler, type->args[j]);
       }
+    } break;
+
+    case SIR_type_function: {
+      SIrTypeFunction *type = extra;
+      fputs("(", out);
+      for (u32 j = 0; j < type->param_count; j++) {
+        if (j != 0) {
+          fputs(", ", out);
+        }
+        if (is_param_comptime(type->comptime_params, j)) {
+          fputs("comptime ", out);
+        }
+        print_sref(out, compiler, type->param_types[j]);
+      }
+      fputs(") ", out);
+      print_sref(out, compiler, type->return_type);
     } break;
     }
 

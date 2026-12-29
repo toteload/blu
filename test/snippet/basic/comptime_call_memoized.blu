@@ -1,0 +1,15 @@
+mod main
+
+main := ||: i32 {
+  dbg comptime fib(40)
+  dbg comptime double(4)
+  dbg double(4)
+  dbg comptime double(4)
+  0
+}
+
+fib := |n: i32|: i32 {
+  if n < 2 do n else fib(n - 1) + fib(n - 2)
+}
+
+double := |comptime n: i32|: i32 { n * 2 }

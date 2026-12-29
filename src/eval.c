@@ -233,30 +233,37 @@ u32 eval_unify(Arena *scratch, TypeInterner *types, TypeKey a, TypeKey b, TypeKe
     Type *t = arena_push_type_function(scratch, fa->param_count);
     t->kind = Type_function;
     t->data.function.param_count = fa->param_count;
+    t->data.function.comptime_params = fa->comptime_params | fb->comptime_params;
 
-    u32 res = UnifyResult_ok;
-    for (u32 i = 0; i < 1 + fa->param_count; i++) {
-      TypeKey x = (i == 0) ? fa->return_type : fa->param_types[i - 1];
-      TypeKey y = (i == 0) ? fb->return_type : fb->param_types[i - 1];
-      TypeKey *dst = (i == 0) ? &t->data.function.return_type : &t->data.function.param_types[i - 1];
+    t->data.function.return_type = key_is_some(fa->return_type) ? fa->return_type : fb->return_type;
 
-      if (key_is_some(x) && key_is_some(y) && !key_eq(x, y)) {
-        res = UnifyResult_types_cannot_be_unified;
-        break;
+    b32 is_match = key_is_nil(fb->return_type) || key_eq(fb->return_type, t->data.function.return_type);
+
+    for (u32 i = 0; i < fa->param_count; i++) {
+      TypeFunction *from = key_is_some(fa->param_types[i]) ? fa : fb;
+      TypeFunction *other = (from == fa) ? fb : fa;
+      TypeKey type = from->param_types[i];
+
+      is_match &= is_param_comptime(from->comptime_params, i) == is_param_comptime(t->data.function.comptime_params, i);
+
+      if (key_is_some(other->param_types[i])) {
+        is_match &= key_eq(type, other->param_types[i]);
+        is_match &= is_param_comptime(from->comptime_params, i) == is_param_comptime(other->comptime_params, i);
       }
 
-      *dst = key_is_some(x) ? x : y;
+      t->data.function.param_types[i] = type;
+    }
 
-      if (key_is_nil(*dst)) {
-        res = UnifyResult_type_is_incomplete;
-      }
+    if (!is_match) {
+      arena_scope_end(scratch, snapshot);
+      return UnifyResult_types_cannot_be_unified;
     }
 
     *unified = types_intern(types, t);
 
     arena_scope_end(scratch, snapshot);
 
-    return res;
+    return is_type_complete(types, *unified) ? UnifyResult_ok : UnifyResult_type_is_incomplete;
   }
 
   return UnifyResult_types_cannot_be_unified;

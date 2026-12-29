@@ -169,6 +169,7 @@ internal TypeKey test_func_type(Arena *arena, TypeInterner *types, TypeKey ret, 
   Type *t = arena_push_type_function(arena, 1);
   t->kind = Type_function;
   t->data.function.return_type = ret;
+  t->data.function.comptime_params = 0;
   t->data.function.param_count = 1;
   t->data.function.param_types[0] = param;
   return types_intern(types, t);

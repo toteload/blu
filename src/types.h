@@ -52,6 +52,7 @@ typedef struct {
 
 typedef struct {
   TypeKey return_type;
+  u32 comptime_params;
   u32 param_count;
   TypeKey param_types[];
 } TypeFunction;
@@ -112,7 +113,7 @@ Type *types_get(TypeInterner *types, TypeKey key);
 
 TypeKey types_add_pointer(TypeInterner *types, TypeKey base_type);
 
-#define arena_push_type_function(arena,param_count) arena_push(arena, sizeof(Type) + (param_count) *sizeof(TypeKey), Align_of(Type))
+#define arena_push_type_function(arena,param_count) arena_push(arena, sizeof(Type) + (param_count) * sizeof(TypeKey), Align_of(Type))
 
 // Types are variable in size. This functions returns the actual size in bytes for a given type.
 // This is NOT the runtime size. For example, if you pass an array type to this funcion it will

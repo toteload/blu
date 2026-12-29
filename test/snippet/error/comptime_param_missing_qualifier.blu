@@ -1,0 +1,5 @@
+mod main
+
+f: (type) i32 = |T| { 0 }
+
+main := ||: i32 { f(i32) }

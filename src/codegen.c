@@ -88,16 +88,9 @@ internal b32 lookup(CodeGen *gen, CodeGenContext *ctx, AstKey idx_ast, LookupRes
       return False;
     }
 
-    SRef ref = entry->ref;
-    if (symbols_is_outside_comptime(&gen->syms, entry)) {
-      InstructionOffset capture = sir_builder_add(&gen->builder, SIR_comptime_capture, gen->source->idx, idx_ast);
-      sir_builder_set_data(&gen->builder, capture, sref_to_u32(ref));
-      ref = sref_from_instruction(capture);
-    }
-
     *res = (LookupResult){
       .kind = (entry->kind == ScopeEntry_binding) ? LOOKUP_BINDING : LOOKUP_LOCAL,
-      .data.ref = ref,
+      .data.ref = entry->ref,
     };
 
     return True;
@@ -507,26 +500,21 @@ SRef gen_code(CodeGen *gen, CodeGenContext *ctx, AstKey idx_ast, SRef type_desti
       param_types[i] = gen_code(gen, ctx, func->param_types[i], SREF_NIL);
     }
 
-    InstructionOffset inst_type = sir_builder_add(&gen->builder, SIR_type, source_idx, idx_ast);
+    InstructionOffset inst_type = sir_builder_add(builder, SIR_type_function, source_idx, idx_ast);
 
-    u32 arg_count = func->count + 1; // parameters + return type
-
-    SIrType *data_type = sir_builder_push_data_raw(
-      &gen->builder,
+    SIrTypeFunction *data_type = sir_builder_push_data_raw(
+      builder,
       inst_type,
-      sizeof(SIrType) + arg_count * sizeof(SRef),
-      Align_of(SIrType)
+      sizeof(SIrTypeFunction) + func->count * sizeof(SRef),
+      Align_of(SIrTypeFunction)
     );
-    *data_type = (SIrType){
-      .kind = Type_function,
-      .arg_count = arg_count,
+    *data_type = (SIrTypeFunction){
+      .return_type = ref_ret_type,
+      .comptime_params = func->comptime_params,
+      .param_count = func->count,
     };
 
-    data_type->args[0] = ref_ret_type;
-
-    for (u32 i = 0; i < func->count; i++) {
-      data_type->args[1 + i] = param_types[i];
-    }
+    memcpy(data_type->param_types, param_types, func->count * sizeof(SRef));
 
     return sref_from_instruction(inst_type);
   } break;
@@ -590,6 +578,7 @@ SRef gen_code(CodeGen *gen, CodeGenContext *ctx, AstKey idx_ast, SRef type_desti
 
     *data_func = (SIrFunc){
       .instruction_count = func_instruction_count,
+      .comptime_params = func->comptime_params,
       .param_count = func->count,
       .body = param_start,
       .type_hint = type_destination,
@@ -701,18 +690,12 @@ SRef gen_code(CodeGen *gen, CodeGenContext *ctx, AstKey idx_ast, SRef type_desti
 
     SRef callee = gen_code(gen, ctx, ast_call->callee, SREF_NIL);
 
-    SRef *args = arena_push_array(SRef, ctx->scratch, ast_call->count);
-
-    for (u32 i = 0; i < ast_call->count; i++) {
-      args[i] = gen_code(gen, ctx, ast_call->args[i], SREF_NIL);
-    }
-
     InstructionOffset inst_call = sir_builder_add(builder, SIR_call, source_idx, idx_ast);
 
     SIrCall *call = sir_builder_push_data_raw(
       builder,
       inst_call,
-      sizeof(SIrCall) + ast_call->count * sizeof(SRef),
+      sizeof(SIrCall) + ast_call->count * sizeof(SIrArg),
       Align_of(SIrCall)
     );
     *call = (SIrCall){
@@ -721,8 +704,11 @@ SRef gen_code(CodeGen *gen, CodeGenContext *ctx, AstKey idx_ast, SRef type_desti
     };
 
     for (u32 i = 0; i < ast_call->count; i++) {
-      call->args[i] = args[i];
+      SRef value = gen_code(gen, ctx, ast_call->args[i], SREF_NIL);
+      call->args[i] = (SIrArg){ .end = sir_builder_offset(builder, 0), .value = value };
     }
+
+    call->instruction_count = sir_builder_offset(builder, inst_call);
 
     return sref_from_instruction(inst_call);
   } break;

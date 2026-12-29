@@ -1,0 +1,8 @@
+mod main
+
+f := |comptime n: i32|: i32 { n }
+
+main := ||: i32 {
+  while true { f({ break }) }
+  0
+}

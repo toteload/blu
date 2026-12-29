@@ -1,0 +1,7 @@
+mod main
+
+inc := |x: i32|: i32 { x + 1 }
+
+apply := |g: (i32) i32, x: i32|: i32 { comptime g(1) }
+
+main := ||: i32 { dbg apply(inc, 1) 0 }

@@ -1,0 +1,3 @@
+[error] test/snippet/error/comptime_param_runtime_store.blu:7:9: This value is not known at comptime
+    7 |   f({ x = 3 5 })
+      |         ^

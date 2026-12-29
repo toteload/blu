@@ -1,0 +1,8 @@
+mod main
+
+f := |comptime n: i32, x: i32|: i32 { n + x }
+
+main := ||: i32 {
+  mut x: i32 = 1
+  f(x, 2)
+}

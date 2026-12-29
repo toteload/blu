@@ -1,0 +1,3 @@
+[error] test/snippet/error/comptime_param_continue_out.blu:6:18: Cannot jump out of a comptime expression
+    6 |   while true { f(continue) }
+      |                  ^^^^^^^^

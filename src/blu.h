@@ -78,6 +78,13 @@ typedef u32 ValueOffset;
   StubKey : stub_key_eq, \
   AstKey : ast_key_eq)(K,M)
 
+#define MAX_PARAM_COUNT 1024
+#define MAX_COMPTIME_PARAM_COUNT 32
+
+always_inline b32 is_param_comptime(u32 comptime_params, u32 param_index) {
+  return param_index < MAX_COMPTIME_PARAM_COUNT && ((comptime_params >> param_index) & 1);
+}
+
 typedef struct ValueInterner ValueInterner;
 typedef struct SourceAllocator SourceAllocator;
 typedef struct Source Source;

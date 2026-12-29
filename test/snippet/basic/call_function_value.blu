@@ -1,0 +1,26 @@
+mod main
+
+inc := |x: i32|: i32 { x + 1 }
+dec := |x: i32|: i32 { x - 1 }
+
+apply := |g: (i32) i32, x: i32|: i32 { g(x) }
+
+mut global : (i32) i32 = inc
+
+main := ||: i32 {
+  dbg apply(inc, 10)
+  dbg apply(dec, 10)
+
+  mut local: (i32) i32 = inc
+  dbg local(20)
+  local = dec
+  dbg local(20)
+
+  dbg global(30)
+  global = dec
+  dbg global(30)
+
+  mut c: i32 = 1
+  dbg {if c == 1 do inc else dec}(40)
+  0
+}

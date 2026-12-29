@@ -66,6 +66,27 @@ main := ||: i32 {
 }
 ```
 
+## Comptime parameters
+
+```blu
+// The argument for a `comptime` parameter must be known at compile time.
+// The function is specialized for every distinct value, and `n` no longer exists at runtime.
+pow := |comptime n: i32, x: i32|: i32 {
+  if n == 0 do 1 else x * pow(n - 1, x)
+}
+
+// The argument is evaluated at compile time, so `fib` does not run at runtime.
+y := pow(fib(4), x)
+
+// `comptime` is part of the function type.
+f: (comptime i32, i32) i32 = pow
+
+// Only the first 32 parameters can be `comptime`. A function can have at most 1024 parameters.
+
+// Parameters of type `type` and `comptime_int` must be marked `comptime`.
+to_i64 := |comptime T: type, x: i32|: i64 { y: T = x as(i64) y }
+```
+
 ## Builtins
 
 `#len` can be used on arrays and slices and returns their size as a `usize`.

@@ -1,0 +1,11 @@
+mod main
+
+main := ||: i32 {
+  mut x: i32 = 1
+  a: i32 = if true { x } else { bool_value: bool = 5 0 }
+  b: i32 = if false { bool_value: bool = 5 0 } else { x + 1 }
+  dbg a
+  dbg b
+  dbg x
+  0
+}

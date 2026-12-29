@@ -34,6 +34,26 @@ typedef enum {
   RESOLVE_STATUS_ERROR,
 } ResolveStatus;
 
+typedef enum {
+  CallKind_comptime_call,
+  CallKind_function_specialization,
+} CallKind;
+
+typedef struct {
+  StubKey func;
+  u32 kind;
+  u32 arg_count;
+  ValueKey args[];
+} CallKey;
+
+typedef CallKey *CallKeyPtr;
+
+#define HASHMAP_NAME       CallCache
+#define HASHMAP_KEY_TYPE   CallKeyPtr
+#define HASHMAP_VALUE_TYPE ValueKey
+#define HASHMAP_OUTPUT_TYPES
+#include "hashmap.h"
+
 typedef struct {
   u8 resolve_status;
   DeclarationKey decl;
@@ -41,7 +61,7 @@ typedef struct {
 
   TypeKey type_hint;
   ValueKey val;
-  StubKey next_deferred;
+  CallKey *specialization;
 } Stub;
 
 #define STUB_LIST_NAME StubList
@@ -91,6 +111,7 @@ typedef struct Compiler {
 
   ResidualFunctionList functions;
   StubList stubs;
+  CallCache calls;
 } Compiler;
 
 void compiler_init(Compiler *compiler, CLIOptions *options);
@@ -104,6 +125,9 @@ ResidualFunction *compiler_get_function(Compiler *compiler, ResidualFunctionKey 
 
 StubKey compiler_add_stub(Compiler *compiler, DeclarationKey decl, InstructionOffset inst, TypeKey type);
 Stub *compiler_get_stub(Compiler *compiler, StubKey key);
+
+ValueKey compiler_find_call(Compiler *compiler, CallKey *key);
+CallKey *compiler_cache_call(Compiler *compiler, CallKey *key, ValueKey val);
 
 b32 lookup_identifier(DeclarationInterner *decls_keys, DeclarationKey mod, StringKey name, DeclarationKey *out);
 

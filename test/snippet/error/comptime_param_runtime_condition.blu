@@ -1,0 +1,9 @@
+mod main
+
+f := |comptime n: i32|: i32 { n }
+
+main := ||: i32 {
+  mut x: i32 = 1
+  y := x == 1
+  f(if y do 1 else 2)
+}

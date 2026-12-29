@@ -10,9 +10,15 @@ typedef struct ResolveEntry {
   Specializer state;
 } ResolveEntry;
 
+typedef struct DeferredFunction {
+  struct DeferredFunction *next;
+  StubKey stub;
+  u32 specialization_depth;
+} DeferredFunction;
+
 typedef struct {
   ResolveEntry *top;
-  StubKey deferred;
+  DeferredFunction *deferred;
 } Resolver;
 
 internal ResolveEntry *push_entry(Resolver *resolver, Arena *scratch, StubKey stub) {
@@ -82,8 +88,13 @@ internal b32 try_resolve_entry(ResolveContext *ctx, Resolver *resolver, Speciali
       return True;
     }
 
-    func->next_deferred = resolver->deferred;
-    resolver->deferred = key;
+    DeferredFunction *deferred = arena_push_one(DeferredFunction, ctx->perm);
+    *deferred = (DeferredFunction){
+      .next = resolver->deferred,
+      .stub = key,
+      .specialization_depth = res.data.register_function.specialization_depth,
+    };
+    resolver->deferred = deferred;
 
     return True;
   }
@@ -175,12 +186,12 @@ b32 resolve_declarations(ResolveContext *ctx, u32 decls_to_resolve_count, Declar
       all_ok = False;
     }
 
-    while (key_is_some(resolver.deferred)) {
-      StubKey key = resolver.deferred;
-      resolver.deferred = compiler_get_stub(ctx->compiler, key)->next_deferred;
+    while (resolver.deferred) {
+      DeferredFunction *deferred = resolver.deferred;
+      resolver.deferred = deferred->next;
 
-      ResolveEntry *entry = push_entry(&resolver, ctx->scratch, key);
-      specializer_init_function(&sp, &entry->state, key);
+      ResolveEntry *entry = push_entry(&resolver, ctx->scratch, deferred->stub);
+      specializer_init_function(&sp, &entry->state, deferred->stub, deferred->specialization_depth);
 
       b32 ok = try_resolve_primary_stack(ctx, &resolver, &sp);
       if (!ok) {
