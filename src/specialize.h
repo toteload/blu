@@ -25,6 +25,8 @@ typedef enum {
   Scope_call,
   Scope_arg,
   Scope_comptime_arg,
+  Scope_store,
+  Scope_comptime_store,
   Scope_block,
   Scope_condbr,
 } ScopeKind;
@@ -37,6 +39,8 @@ typedef struct {
   InstructionOffset pc;
 
   union {
+    TypeKey destination_type;
+
     struct {
       TypeKey result_type;
       ArenaSnapshot memory_snapshot;

@@ -61,7 +61,7 @@ typedef enum {
   SIR_type_function,     // references SIrTypeFunction
   SIR_typeof,            // contains SRef
   SIR_base_type,         // contains SRef
-  SIR_typeof_param,      // references SIrTypeofParam
+  SIR_destination_type,  // contains no data, evaluates to the type expected of the argument or stored value it is in
   SIR_return_type,       // contains no data, evaluates to the return type of the function it is in
 } SIrOpcode;
 // clang-format on
@@ -80,6 +80,7 @@ typedef struct {
 } SIrFunc;
 
 typedef struct {
+  u32 instruction_count;
   SRef dst;
   SRef value;
 } SIrStore;
@@ -131,11 +132,6 @@ typedef struct {
   u32 param_count;
   SRef param_types[];
 } SIrTypeFunction;
-
-typedef struct {
-  SRef function_type;
-  u32 param_index;
-} SIrTypeofParam;
 
 typedef struct {
   SRef lhs;
@@ -194,6 +190,8 @@ void *sir_builder_push_data_raw(SIrBuilder *builder, InstructionOffset idx, u32 
 void sir_builder_set_data(SIrBuilder *builder, InstructionOffset idx, u32 data);
 
 u8 sir_builder_get_opcode(SIrBuilder *builder, InstructionOffset idx);
+
+SRef sir_builder_get_result_type(SIrBuilder *builder, InstructionOffset block);
 
 InstructionOffset sir_builder_add_block(SIrBuilder *builder, SRef result_type, SourceKey source_idx, AstKey ast_idx);
 

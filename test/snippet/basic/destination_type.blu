@@ -1,0 +1,46 @@
+mod main
+
+id := |a: i32|: i32 { a }
+two := |a: i32, b: i64|: i32 { a + cast(i32) b }
+add := |comptime n: i32, x: i32|: i32 { n + x }
+yes := ||: bool { true }
+
+sum := |n: i32|: i32 {
+  mut t: i32 = 0
+  mut i: i32 = 0
+  while i < n {
+    i += 1
+    t = if i == 2 do continue else { t + i }
+  }
+  t
+}
+
+main := ||: i32 {
+  dbg id(if yes() do { 1 } else 2)
+  dbg id({ if yes() do { 2 } else { 3 } })
+  dbg id(::b { break ::b 3 })
+  dbg two(if yes() do id({ 1 }) else 2, if yes() do cast(i64) two({ 5 }, { 6 }) else 9)
+  dbg comptime two({ 1 }, if yes() do { 2 } else 3)
+  dbg add({ 1 }, if yes() do 3 else 4)
+  dbg as(i32) if yes() do 5 else 6
+
+  dbg id(comptime { 6 })
+  dbg id({ T := comptime i32 as(T) 7 })
+  dbg id(if yes() do comptime { 8 } else 9)
+
+  mut y: i64 = 40
+  dbg id(cast(i32) { y })
+  dbg id(if { y } > { y + 1 } do 3 else 4)
+
+  mut x: i32 = 0
+  x = if yes() do { 1 } else 2
+  dbg x
+  x += id({ 4 })
+  dbg x
+  dbg id(::b { x = break ::b 9 1 })
+  dbg x
+
+  dbg sum(4)
+  dbg comptime sum(4)
+  0
+}

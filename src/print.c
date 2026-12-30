@@ -197,11 +197,6 @@ void print_sir_chunk(FILE *out, Compiler *compiler, SIrChunk *chunk) {
     void *extra = sir_chunk_extra(chunk, i);
 
     switch (op) {
-    case SIR_typeof_param: {
-      SIrTypeofParam *typeof_param = extra;
-      print_sref(out, compiler, typeof_param->function_type);
-      fprintf(out, " param_index=%u", typeof_param->param_index);
-    } break;
     case SIR_func: {
       SIrFunc *func = extra;
       fprintf(out, "instruction_count=%u comptime_params=0x%x body=%%%u type_hint=", func->instruction_count, func->comptime_params, func->body);
@@ -268,6 +263,7 @@ void print_sir_chunk(FILE *out, Compiler *compiler, SIrChunk *chunk) {
     } break;
 
     case SIR_param:
+    case SIR_destination_type:
     case SIR_return_type: break;
 
     case SIR_repeat: {
@@ -286,10 +282,14 @@ void print_sir_chunk(FILE *out, Compiler *compiler, SIrChunk *chunk) {
 
     case SIR_store: {
       SIrStore *store = extra;
-      fputs("dst=", out);
+      fprintf(out, "count=%u dst=", store->instruction_count);
       print_sref(out, compiler, store->dst);
       fputs(" value=", out);
       print_sref(out, compiler, store->value);
+
+      if (store->instruction_count > 1) {
+        stack_push(&blocks, ((BlockPrint){ .count = store->instruction_count - 1, .at = 0 }));
+      }
     } break;
 
     case SIR_call: {

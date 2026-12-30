@@ -1,0 +1,3 @@
+[error] test/snippet/error/untyped_block_operand.blu:8:5: A value of comptime-only type comptime_int cannot be used at runtime
+    8 |   x + if yes() do 1 else 2
+      |     ^

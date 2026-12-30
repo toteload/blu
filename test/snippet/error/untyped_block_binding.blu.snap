@@ -1,0 +1,3 @@
+[error] test/snippet/error/untyped_block_binding.blu:8:5: A value of comptime-only type comptime_int cannot be used at runtime
+    8 |   id(y)
+      |     ^

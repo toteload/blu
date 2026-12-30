@@ -1,0 +1,3 @@
+[error] test/snippet/error/function_literal_hint_mismatch.blu:5:23: The signature of this function does not match its type hint
+    5 | main := ||: i32 { app(|a: bool| { 1 }, 2) }
+      |                       ^

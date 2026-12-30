@@ -1,0 +1,5 @@
+mod main
+
+x : i32 = i32
+
+main := ||: i32 { x }

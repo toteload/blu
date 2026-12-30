@@ -1,0 +1,3 @@
+[error] test/snippet/error/untyped_block_cast.blu:7:7: A value of comptime-only type comptime_int cannot be used at runtime
+    7 |   cast(i32) if yes() do 1 else 2
+      |       ^

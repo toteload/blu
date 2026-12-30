@@ -1,0 +1,11 @@
+mod main
+
+g := |p: i32|: i32 {
+  comptime {
+    mut t: i32 = 0
+    t = p
+    t
+  }
+}
+
+main := ||: i32 { g(1) }

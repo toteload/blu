@@ -1,0 +1,9 @@
+mod main
+
+id := |a: i32|: i32 { a }
+yes := ||: bool { true }
+
+main := ||: i32 {
+  mut x: i32 = 5
+  x + if yes() do 1 else 2
+}

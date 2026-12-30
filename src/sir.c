@@ -41,6 +41,14 @@ u8 sir_builder_get_opcode(SIrBuilder *builder, InstructionOffset idx) {
   return opcodelist_at_unchecked(&builder->kinds, idx);
 }
 
+SRef sir_builder_get_result_type(SIrBuilder *builder, InstructionOffset block) {
+  if (sir_builder_get_opcode(builder, block) != SIR_block) {
+    return SREF_NIL;
+  }
+
+  return Cast(SIrBlock *, datalist_at_unchecked(&builder->data, block).ptr)->result_type;
+}
+
 InstructionOffset sir_builder_end_block_with(SIrBuilder *builder, InstructionOffset block, InstructionOffset target, SRef ref, SourceKey source_idx, AstKey ast_idx) {
   InstructionOffset br = sir_builder_add(builder, SIR_br, source_idx, ast_idx);
 

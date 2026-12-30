@@ -1,0 +1,15 @@
+mod main
+
+app := |f: (i32) i32, x: i32|: i32 { f(x) }
+yes := ||: bool { true }
+
+main := ||: i32 {
+  dbg app(|a| { a + 1 }, 2)
+  dbg app({ |a: i32| { a + 2 } }, { 2 })
+  dbg app(if yes() do |a| { a + 7 } else |a| { a }, 2)
+
+  mut g: (i32) i32 = |a| { a }
+  g = |a| { a + 5 }
+  dbg g(1)
+  0
+}

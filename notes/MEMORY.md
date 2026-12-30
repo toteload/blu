@@ -38,6 +38,9 @@ Anything not implemented yet is marked as planned. Never describe planned work a
 - `comptime` on a parameter belongs to the binding, not to the type: there is no type `comptime i32`. It is part of the function type, as the bitmap `comptime_params`, so only the first `MAX_COMPTIME_PARAM_COUNT` (32) parameters can be `comptime`. Functions can have up to `MAX_PARAM_COUNT` (1024) parameters; C functions with many parameters must stay callable. The AST, SIR and `TypeFunction` all use the same bitmap.
 - A parameter of a comptime-only type (`type`, `comptime_int`) must be marked `comptime` explicitly. This was chosen over making it implicit.
 - An argument for a `comptime` parameter is evaluated at comptime without writing `comptime` at the call. Codegen does not know the callee's signature, so the argument instructions follow `SIR_call` and the specializer picks the mode per argument.
+- The scope of an argument or stored value holds its `destination_type`, and `SIR_destination_type` evaluates to it, like `SIR_return_type` does for functions. This is why the value instructions of `SIR_store` follow it, like the arguments of `SIR_call`.
+- Codegen only emits `SIR_destination_type` for expressions that use a destination type, see `gen_scoped_value`. A new kind of expression that uses one must be added there.
+- The value of a `break` gets the `result_type` of the block it jumps to as its destination type.
 - SIR has no capture instruction. Using a runtime value at comptime is caught in `step`: an instruction in a comptime scope may not emit IIR.
 - A runtime call with `comptime` parameters calls a specialization without those parameters. Every specialization has its own stub. Nesting deeper than `MAX_SPECIALIZATION_DEPTH` is an error.
 - An `if` with a comptime-known condition only specializes the branch that is taken, also at runtime. Recursion on a `comptime` parameter depends on this. Errors in the other branch are not reported.

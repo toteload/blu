@@ -1,0 +1,3 @@
+[error] test/snippet/error/argument_block_out_of_range.blu:7:25: Value of comptime_int does not fit in the destination type i32
+    7 |   id(if yes() do 1 else 99999999999)
+      |                         ^^^^^^^^^^^

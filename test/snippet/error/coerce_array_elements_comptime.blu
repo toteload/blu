@@ -1,0 +1,5 @@
+mod main
+
+b : [2]u16 = "ab"
+
+main := ||: i32 { cast(i32) b[0] }

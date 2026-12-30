@@ -311,6 +311,21 @@ SRef gen_comptime_code(CodeGen *gen, CodeGenContext *ctx, AstKey idx_ast, SRef t
   return sref_from_instruction(inst_block);
 }
 
+internal SRef gen_scoped_value(CodeGen *gen, CodeGenContext *ctx, AstKey idx_ast) {
+  switch (ast_kind(&gen->source->ast, idx_ast)) {
+  case Ast_block:
+  case Ast_if_else:
+  case Ast_function:
+  case Ast_comptime:
+  case Ast_dbg: {
+    InstructionOffset type = sir_builder_add(&gen->builder, SIR_destination_type, gen->source->idx, idx_ast);
+    return gen_code(gen, ctx, idx_ast, sref_from_instruction(type));
+  }
+
+  default: return gen_code(gen, ctx, idx_ast, SREF_NIL);
+  }
+}
+
 internal SRef gen_branch(CodeGen *gen, CodeGenContext *ctx, AstKey branch, SRef fallback, SRef type_destination) {
   if (sref_is_nil(fallback)) {
     return gen_code(gen, ctx, branch, type_destination);
@@ -404,7 +419,7 @@ SRef gen_code(CodeGen *gen, CodeGenContext *ctx, AstKey idx_ast, SRef type_desti
     AstCast *cast = ast_data(ast, idx_ast);
 
     SRef ref_type = gen_code(gen, ctx, cast->type, sref_from_value(VAL_TYPE_TYPE));
-    SRef ref_val = gen_code(gen, ctx, cast->value, SREF_NIL);
+    SRef ref_val = gen_code(gen, ctx, cast->value, (kind == Ast_as) ? ref_type : SREF_NIL);
 
     InstructionOffset inst = sir_builder_add(builder, (kind == Ast_as) ? SIR_as : SIR_cast, source_idx, idx_ast);
     SIrCast *data = sir_builder_push_data(builder, inst, SIrCast);
@@ -614,6 +629,7 @@ SRef gen_code(CodeGen *gen, CodeGenContext *ctx, AstKey idx_ast, SRef type_desti
       InstructionOffset inst_store = sir_builder_add(builder, SIR_store, source_idx, decl->value);
       SIrStore *store = sir_builder_push_data(builder, inst_store, SIrStore);
       *store = (SIrStore){
+        .instruction_count = 1,
         .dst = sref_from_instruction(inst_var),
         .value = ref_decl_val,
       };
@@ -704,7 +720,7 @@ SRef gen_code(CodeGen *gen, CodeGenContext *ctx, AstKey idx_ast, SRef type_desti
     };
 
     for (u32 i = 0; i < ast_call->count; i++) {
-      SRef value = gen_code(gen, ctx, ast_call->args[i], SREF_NIL);
+      SRef value = gen_scoped_value(gen, ctx, ast_call->args[i]);
       call->args[i] = (SIrArg){ .end = sir_builder_offset(builder, 0), .value = value };
     }
 
@@ -785,6 +801,9 @@ SRef gen_code(CodeGen *gen, CodeGenContext *ctx, AstKey idx_ast, SRef type_desti
 
     SRef lhs_ptr = gen_code_for_ptr(gen, ctx, assign->lhs);
 
+    InstructionOffset inst_store = sir_builder_add(builder, SIR_store, source_idx, idx_ast);
+    SIrStore *store = sir_builder_push_data(builder, inst_store, SIrStore);
+
     SRef value;
     AssignKind kind = assign->kind;
     if (kind != Assign_normal) {
@@ -798,12 +817,11 @@ SRef gen_code(CodeGen *gen, CodeGenContext *ctx, AstKey idx_ast, SRef type_desti
 
       value = sref_from_instruction(gen_code_for_binary_op(&gen->builder, binop, lhs_val, rhs, source_idx, idx_ast));
     } else {
-      value = gen_code(gen, ctx, assign->value, SREF_NIL);
+      value = gen_scoped_value(gen, ctx, assign->value);
     }
 
-    InstructionOffset inst_store = sir_builder_add(builder, SIR_store, source_idx, idx_ast);
-    SIrStore *store = sir_builder_push_data(builder, inst_store, SIrStore);
     *store = (SIrStore){
+      .instruction_count = sir_builder_offset(builder, inst_store),
       .dst = lhs_ptr,
       .value = value,
     };
@@ -925,7 +943,7 @@ SRef gen_code(CodeGen *gen, CodeGenContext *ctx, AstKey idx_ast, SRef type_desti
       return sref_from_instruction(repeat);
     }
 
-    SRef value = key_is_some(b->value) ? gen_code(gen, ctx, b->value, SREF_NIL) : sref_from_value(VAL_NIL_NIL);
+    SRef value = key_is_some(b->value) ? gen_code(gen, ctx, b->value, sir_builder_get_result_type(builder, target)) : sref_from_value(VAL_NIL_NIL);
 
     InstructionOffset br = sir_builder_add(builder, SIR_br, source_idx, idx_ast);
     SIrBr *data = sir_builder_push_data(builder, br, SIrBr);

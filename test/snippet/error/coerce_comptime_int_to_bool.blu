@@ -1,0 +1,5 @@
+mod main
+
+x : bool = 1
+
+main := ||: i32 { 0 }

@@ -1,0 +1,8 @@
+mod main
+
+g := |a: [2]u8|: i32 {
+  b: []u16 = a
+  cast(i32) b[0]
+}
+
+main := ||: i32 { g("ab") }
