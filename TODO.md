@@ -62,6 +62,13 @@
   - You can 'size' an enum through integer refinement, e.g. `u32(Direction) dir`.
 - [ ] Floating point type
 - [ ] Add flow typing. is this that useful?
+- [ ] Investigate type coercion in general. Nothing is decided yet. Open questions:
+  - Should `x + if yes() do 1 else 2` work, with `x: i32`? Now it is an error, because the `if` has no destination type.
+    - The order of the operands should not matter.
+    - Zig 0.15.2 also gives an error, in either order and also when the result has a known type.
+  - Should `x + if true do 1 else 2` work? It gives the same error. In Zig it works.
+  - Should `a` be widened first in `x: i64 = a + 12`, with `a: i8`? Now the addition is done in `i8` and can overflow. Zig does the same.
+  - `a + b` with `a: u8` and `b: i64` crashes on a `Todo()` in `step_instruction`. It should at least be an error.
 
 
 ## Metaprogramming
@@ -125,6 +132,8 @@
   - The segment list has no check against `SEGMENTLIST_SEGMENT_COUNT` (`segment_list.h:370`).
   - The specializer's `builders`, scopes and call stack use `stack_push_ptr`, which only asserts.
   - `scope_add_break_or_return` panics after 16 entries.
+  - The interpreter crashes on deeply nested blocks (Verified): every call frame has a scope stack of `MAX_SCOPE_DEPTH` (64) entries, and `scope_push` in `interpret.c` only asserts.
+    Repro: a `main` with 70 nested `{ }` blocks.
 - `iir_flex_array_size` uses `sizeof(SRef)` for an `IRef` array (`ir.c:226`). Harmless today because both are a `u32`.
 - `cstd_alloc_fn` passes `realloc(NULL, 0)` through for zero-sized values (for example `nil`), which is implementation-defined.
   `memcpy` with a possibly `NULL` destination follows in `values_copy`.
