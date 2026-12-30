@@ -1,0 +1,3 @@
+[error] test/snippet/error/array_literal_runtime_to_slice.blu:6:14: Coercing a runtime array of type [2]i32 to type []i32 is not supported yet
+    6 |   a: []i32 = .[id(1), 2]
+      |              ^

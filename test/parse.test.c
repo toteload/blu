@@ -182,6 +182,27 @@ void test_parse_function(TestResult *test, ParserTestContext *context) {
   Test_assert_eq(ast_kind(&ast, fn->body), Ast_block);
 }
 
+void test_parse_literal_array(TestResult *test, ParserTestContext *context) {
+  AstNodes ast;
+  b32 ok = do_parse(context, string_lit("mod main\nx := .[1, .[], 2 + 3,][0]"), &ast);
+
+  Test_assert(ok);
+
+  AstSource      *source = ast_data(&ast, AST_KEY_SOURCE);
+  AstModSection  *mod    = ast_data(&ast, source->items[0]);
+  AstDeclaration *decl   = ast_data(&ast, mod->items[0]);
+
+  Test_assert_eq(ast_kind(&ast, decl->value), Ast_index);
+
+  AstIndexData *index = ast_data(&ast, decl->value);
+  Test_assert_eq(ast_kind(&ast, index->indexable), Ast_literal_array);
+
+  AstLiteralArray *array = ast_data(&ast, index->indexable);
+  Test_assert_eq(array->count, 3);
+  Test_assert_eq(ast_kind(&ast, array->items[1]), Ast_literal_array);
+  Test_assert_eq(ast_kind(&ast, array->items[2]), Ast_binary_op);
+}
+
 void test_parse_missing_mod_name(TestResult *test, ParserTestContext *context) {
   AstNodes ast;
   b32 ok = do_parse(context, string_lit("mod"), &ast);
@@ -209,6 +230,7 @@ void register_parser_tests(TestRunner *runner) {
     Test(test_parse_declaration_without_type),
     Test(test_parse_binary_precedence),
     Test(test_parse_function),
+    Test(test_parse_literal_array),
     Test(test_parse_missing_mod_name),
     Test(test_parse_missing_value),
   };

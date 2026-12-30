@@ -83,6 +83,11 @@ typedef struct {
   AstCall      base;
 } AstCallTmp;
 
+typedef struct {
+  AstKeyList items;
+  AstLiteralArray base;
+} AstLiteralArrayTmp;
+
 #pragma clang diagnostic pop
 
 _Static_assert(Offsetof(AstSourceTmp, items)             == 0, "List must be at offset 0.");
@@ -92,6 +97,7 @@ _Static_assert(Offsetof(AstBuiltinTmp, args)             == 0, "List must be at 
 _Static_assert(Offsetof(AstTypeFunctionTmp, param_types) == 0, "List must be at offset 0.");
 _Static_assert(Offsetof(AstFunctionTmp, params)          == 0, "List must be at offset 0.");
 _Static_assert(Offsetof(AstCallTmp, args)                == 0, "List must be at offset 0.");
+_Static_assert(Offsetof(AstLiteralArrayTmp, items)       == 0, "List must be at offset 0.");
 
 #define Tmp_base_offset sizeof(AstKeyList)
 
@@ -101,6 +107,7 @@ _Static_assert(Offsetof(AstBlockTmp, base)        == Tmp_base_offset, "Base must
 _Static_assert(Offsetof(AstBuiltinTmp, base)      == Tmp_base_offset, "Base must be at a common offset.");
 _Static_assert(Offsetof(AstTypeFunctionTmp, base) == Tmp_base_offset, "Base must be at a common offset.");
 _Static_assert(Offsetof(AstFunctionTmp, base)     == Tmp_base_offset, "Base must be at a common offset.");
+_Static_assert(Offsetof(AstLiteralArrayTmp, base) == Tmp_base_offset, "Base must be at a common offset.");
 
 #define Try(e)                                                                                     \
   if (!(e)) {                                                                                      \
@@ -815,10 +822,24 @@ internal b32 parse_base_expression(Parser *parser, AstKey *out) {
   } break;
 
   case Tok_dot: {
+    TokenOffset start = parser->at;
+
     u8 ignored;
     next(parser, &ignored);
     Try(peek_or_error(parser, &tok));
     switch (tok) {
+    case Tok_bracket_open: {
+      next(parser, &ignored);
+
+      base = node_alloc(parser);
+      AstLiteralArrayTmp *array = node_push_data(parser, AstLiteralArrayTmp, base);
+      zero_struct(AstLiteralArrayTmp, array);
+
+      Try(parse_comma_separated_items_until(parser, &array->items, parse_expression, Tok_bracket_close, Null));
+
+      *node_kind(parser, base) = Ast_literal_array;
+      *node_span(parser, base) = (SpanToken){ .start = start, .end = parser->at, };
+    } break;
     default:
       Message_error(
         parser->msg_sink,
@@ -1157,6 +1178,7 @@ internal b32 has_variable_length_payload(u8 kind) {
   case Ast_builtin:
   case Ast_call:
   case Ast_function:
+  case Ast_literal_array:
     return True;
   default:
     return False;

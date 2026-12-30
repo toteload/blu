@@ -1,0 +1,3 @@
+[error] test/snippet/error/array_literal_untyped_out_of_range.blu:6:30: Value of comptime_int does not fit in the destination type [2]u8
+    6 |   a := .[1, 256]  b: [2]u8 = a
+      |                              ^

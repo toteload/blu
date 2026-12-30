@@ -1,0 +1,9 @@
+mod main
+
+id := |x: i32|: i32 { x }
+
+main := ||: i32 {
+  y := id(1)
+  a := comptime .[y]
+  0
+}

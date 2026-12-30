@@ -112,7 +112,10 @@ internal b32 coerce(SpecializerContext *ctx, Specializer *sp, IRef ref, TypeKey 
     return True;
   }
 
-  case Coercion_array_to_slice: Todo();
+  case Coercion_array_to_slice:
+    Message_error(ctx->msg_sink, loc, string_lit("Coercing a runtime array of type %type to type %type is not supported yet"), from, dst);
+    return False;
+
   case Coercion_comptime:
     Message_error(ctx->msg_sink, loc, string_lit("A value of comptime-only type %type cannot be used at runtime"), from);
     return False;
@@ -1033,6 +1036,105 @@ internal b32 finish_store(SpecializerContext *ctx, Specializer *state, Instructi
   return True;
 }
 
+internal InstructionOffset emit(IIrBuilder *builder, u8 op, AstAndSourceKey src, TypeKey type) {
+  InstructionOffset inst = iir_builder_add(builder, op, src);
+  iir_builder_set_type(builder, inst, type);
+  return inst;
+}
+
+internal b32 step_array(SpecializerContext *ctx, Specializer *state, InstructionOffset pc) {
+  Frame *f = state->frame;
+  IIrBuilder *builder = &state->function.builder;
+  AstAndSourceKey src = f->chunk->sources[pc];
+  SIrArray *array = sir_chunk_extra(f->chunk, pc);
+  MessageLocation loc = {
+    .kind = MessageLocation_ir_instruction,
+    .decl_idx = f->decl,
+    .data.offset = pc,
+  };
+
+  TypeKey base_type;
+  if (!expect_type_value_or_nil(ctx, state, array->base_type, &base_type)) {
+    return False;
+  }
+
+  if (key_is_nil(base_type)) {
+    if (array->count == 0) {
+      Message_error(ctx->msg_sink, loc, string_lit("Cannot infer the element type of an empty array literal"));
+      return False;
+    }
+
+    base_type = TYPE_NEVER;
+    for (u32 i = 0; i < array->count; i++) {
+      TypeKey type = get_sref_type(ctx, f, array->items[i]);
+      if (eval_unify(ctx->scratch, ctx->types, base_type, type, &base_type) != UnifyResult_ok) {
+        Message_error(ctx->msg_sink, loc, string_lit("Array literal has elements of incompatible types %type and %type"), base_type, type);
+        return False;
+      }
+    }
+  }
+
+  TypeKey type_array = types_intern(ctx->types, &(Type){
+    .kind = Type_array,
+    .data.array = { .base_type = base_type, .size = array->count },
+  });
+  store_inst_type(f, pc, type_array);
+
+  ArenaSnapshot snapshot = arena_scope_begin(ctx->scratch);
+  IRef *items = arena_push_array(IRef, ctx->scratch, array->count);
+  b32 is_known = True;
+
+  for (u32 i = 0; i < array->count; i++) {
+    if (!coerce(ctx, state, resolve(f, array->items[i]), base_type, pc, &items[i])) {
+      return False;
+    }
+
+    is_known = is_known && iref_is_value(items[i]) && !key_eq(values_get(ctx->values, iref_to_value(items[i]))->type, TYPE_STUB);
+  }
+
+  if (is_known) {
+    TypeSizeInfo layout = types_value_layout_by_key(ctx->types, type_array);
+    u32 stride = types_value_layout_by_key(ctx->types, base_type).stride;
+    void *data = arena_push(ctx->scratch, layout.size, layout.align);
+
+    for (u32 i = 0; i < array->count; i++) {
+      memcpy(ptr_offset(data, i * stride), values_get(ctx->values, iref_to_value(items[i]))->data, stride);
+    }
+
+    store_inst_value(f, pc, iref_from_value(values_intern_data(ctx->values, type_array, data)));
+    arena_scope_end(ctx->scratch, snapshot);
+    return True;
+  }
+
+  if (frame_is_comptime(f)) {
+    Message_error(ctx->msg_sink, loc, string_lit("This value is not known at comptime"));
+    return False;
+  }
+
+  TypeKey type_item_ptr = types_add_pointer(ctx->types, base_type);
+  IRef ptr = iref_from_instruction(emit(builder, IIR_alloc, src, types_add_pointer(ctx->types, type_array)));
+
+  for (u32 i = 0; i < array->count; i++) {
+    InstructionOffset item_ptr = emit(builder, IIR_index_ptr, src, type_item_ptr);
+    *Cast(IIrBinary *, iir_builder_push_data(builder, item_ptr, IIrBinary)) = (IIrBinary){
+      .lhs = ptr,
+      .rhs = iref_from_value(val_from_usize(ctx, i)),
+    };
+
+    InstructionOffset store = emit(builder, IIR_store, src, base_type);
+    *Cast(IIrStore *, iir_builder_push_data(builder, store, IIrStore)) = (IIrStore){
+      .ptr = iref_from_instruction(item_ptr),
+      .value = items[i],
+    };
+  }
+
+  InstructionOffset load = emit(builder, IIR_load, src, type_array);
+  iir_builder_set_data(builder, load, iref_to_u32(ptr));
+  store_inst_value(f, pc, iref_from_instruction(load));
+
+  return True;
+}
+
 internal StepResult step_instruction(SpecializerContext *ctx, Specializer *state) {
   Frame *f = state->frame;
   IIrBuilder *builder = &state->function.builder;
@@ -1849,9 +1951,15 @@ internal StepResult step_instruction(SpecializerContext *ctx, Specializer *state
     SRef ref = (SRef){sir_chunk_data(f->chunk, pc)};
 
     TypeKey type;
-    b32 ok = expect_some_type_value(ctx, state, ref, &type);
+    b32 ok = expect_type_value_or_nil(ctx, state, ref, &type);
     if (!ok) {
-      Todo();
+      return (StepResult){ .kind = Step_error };
+    }
+
+    if (key_is_nil(type)) {
+      store_inst_value(f, pc, IREF_NIL);
+      s->pc += 1;
+      break;
     }
 
     Type *t = types_get(ctx->types, type);
@@ -1859,7 +1967,6 @@ internal StepResult step_instruction(SpecializerContext *ctx, Specializer *state
     TypeKey base_type;
     // clang-format off
     switch (t->kind) {
-    case Type_pointer: base_type = t->data.pointer.base_type; break;
     case Type_array: base_type = t->data.array.base_type; break;
     case Type_slice: base_type = t->data.slice.base_type; break;
     default: {
@@ -1870,7 +1977,7 @@ internal StepResult step_instruction(SpecializerContext *ctx, Specializer *state
           .decl_idx = state->frame->decl,
           .data.offset = s->pc,
         },
-        string_lit("Tried to get base type of type %type that is not a pointer, array or slice. This is likely a compiler bug"),
+        string_lit("Cannot coerce an array literal to type %type"),
         type
       );
       return (StepResult){ .kind = Step_error };
@@ -2236,6 +2343,14 @@ internal StepResult step_instruction(SpecializerContext *ctx, Specializer *state
     iir_builder_set_type(builder, inst, base_type);
 
     store_inst_value(f, pc, iref_from_instruction(inst));
+
+    s->pc += 1;
+  } break;
+
+  case SIR_array: {
+    if (!step_array(ctx, state, pc)) {
+      return (StepResult){ .kind = Step_error };
+    }
 
     s->pc += 1;
   } break;

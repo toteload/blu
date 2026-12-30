@@ -1,0 +1,8 @@
+mod main
+
+id := |x: i32|: i32 { x }
+
+main := ||: i32 {
+  a: [1]i32 = .[true]
+  0
+}

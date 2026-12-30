@@ -1,0 +1,3 @@
+[error] test/snippet/error/array_literal_count.blu:6:15: Cannot coerce value of type [2]i32 to type [3]i32
+    6 |   a: [3]i32 = .[1, 2]
+      |               ^

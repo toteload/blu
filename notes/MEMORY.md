@@ -8,6 +8,7 @@ Anything not implemented yet is marked as planned. Never describe planned work a
 - Keep the opcode set minimal and orthogonal. Every opcode must express something the others cannot. Do not add convenience or fused opcodes unless asked.
 - Split an opcode when the split carries real semantics, such as "can fail" vs "cannot fail" (`int_extend` vs `int_cast_check`).
 - IIR should lower cleanly to C/LLVM.
+- There is no aggregate opcode in IIR. An array literal with runtime items becomes `alloc`, an `index_ptr` and `store` per item, then `load`. This was chosen over an `IIR_array` opcode.
 - Present new IR formats for review before writing lowering or interpreter code.
 
 ## Interpreter

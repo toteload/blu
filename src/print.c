@@ -332,6 +332,16 @@ void print_sir_chunk(FILE *out, Compiler *compiler, SIrChunk *chunk) {
       print_sref(out, compiler, unify->type_rhs);
     } break;
 
+    case SIR_array: {
+      SIrArray *array = extra;
+      fputs("base_type=", out);
+      print_sref(out, compiler, array->base_type);
+      for (u32 j = 0; j < array->count; j++) {
+        fputs(", ", out);
+        print_sref(out, compiler, array->items[j]);
+      }
+    } break;
+
     case SIR_type: {
       SIrType *type = extra;
       fprintf(out, "%s ", typekind_string(type->kind));
@@ -433,6 +443,7 @@ void print_iir_chunk(FILE *out, Compiler *compiler, IIrChunk *chunk) {
     } break;
 
     case IIR_index:
+    case IIR_index_ptr:
     case IIR_int_cmp_eq:
     case IIR_int_cmp_ne:
     case IIR_int_cmp_gt:

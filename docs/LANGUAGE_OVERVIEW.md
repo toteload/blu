@@ -87,6 +87,21 @@ f: (comptime i32, i32) i32 = pow
 to_i64 := |comptime T: type, x: i32|: i64 { y: T = x as(i64) y }
 ```
 
+## Array literals
+
+```blu
+a: [3]i32 = .[1, 2, 3]
+
+// The elements take their type from the destination, also when nested.
+grid: [2][2]u8 = .[.[1, 2], .[3, 4]]
+
+// Without a destination type, the element type is inferred from the elements.
+b := .[x, 1]
+
+// A literal can be used as a slice if all its elements are known at compile time.
+s: []i32 = .[1, 2, 3]
+```
+
 ## Builtins
 
 `#len` can be used on arrays and slices and returns their size as a `usize`.

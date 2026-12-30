@@ -317,6 +317,7 @@ internal SRef gen_scoped_value(CodeGen *gen, CodeGenContext *ctx, AstKey idx_ast
   case Ast_if_else:
   case Ast_function:
   case Ast_comptime:
+  case Ast_literal_array:
   case Ast_dbg: {
     InstructionOffset type = sir_builder_add(&gen->builder, SIR_destination_type, gen->source->idx, idx_ast);
     return gen_code(gen, ctx, idx_ast, sref_from_instruction(type));
@@ -767,6 +768,30 @@ SRef gen_code(CodeGen *gen, CodeGenContext *ctx, AstKey idx_ast, SRef type_desti
     arena_scope_end(ctx->scratch, snapshot);
 
     return sref_from_value(idx);
+  } break;
+
+  case Ast_literal_array: {
+    AstLiteralArray *array = ast_data(ast, idx_ast);
+
+    SRef base_type = SREF_NIL;
+    if (!sref_is_nil(type_destination)) {
+      InstructionOffset inst_base_type = sir_builder_add(builder, SIR_base_type, source_idx, idx_ast);
+      sir_builder_set_data(builder, inst_base_type, sref_to_u32(type_destination));
+      base_type = sref_from_instruction(inst_base_type);
+    }
+
+    u32 size = sizeof(SIrArray) + array->count * sizeof(SRef);
+    SIrArray *data = arena_push(ctx->scratch, size, Align_of(SIrArray));
+    *data = (SIrArray){ .base_type = base_type, .count = array->count };
+
+    for (u32 i = 0; i < array->count; i++) {
+      data->items[i] = gen_code(gen, ctx, array->items[i], base_type);
+    }
+
+    InstructionOffset inst = sir_builder_add(builder, SIR_array, source_idx, idx_ast);
+    memcpy(sir_builder_push_data_raw(builder, inst, size, Align_of(SIrArray)), data, size);
+
+    return sref_from_instruction(inst);
   } break;
 
   case Ast_type_slice: {

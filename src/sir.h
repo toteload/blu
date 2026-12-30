@@ -48,6 +48,7 @@ typedef enum {
   SIR_bit_or,            // references SIrBinary
   SIR_bit_xor,           // references SIrBinary
   SIR_index,
+  SIR_array,
   SIR_negate,            // contains SRef
   SIR_not,               // contains SRef
   SIR_dbg,               // contains SRef
@@ -132,6 +133,12 @@ typedef struct {
   u32 param_count;
   SRef param_types[];
 } SIrTypeFunction;
+
+typedef struct {
+  SRef base_type;
+  u32 count;
+  SRef items[];
+} SIrArray;
 
 typedef struct {
   SRef lhs;

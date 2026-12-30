@@ -155,6 +155,19 @@ internal MessageLocation inst_location(CallFrame2 *f, InstructionOffset pc) {
   };
 }
 
+internal b32 check_index(Interpreter *in, CallFrame2 *f, InstructionOffset pc, u64 at, u64 len) {
+  if (at < len) {
+    return True;
+  }
+
+  Message_error(
+    in->msg_sink,
+    inst_location(f, pc),
+    string_lit("Index is out of bounds. index = %u64, bounds = 0 .. %u64"),
+    at, len);
+  return False;
+}
+
 internal u32 step(Interpreter *in) {
   CallFrame2 *f = stack_peek_ptr(&in->call_stack);
   InstructionOffset pc = f->pc;
@@ -256,17 +269,31 @@ internal u32 step(Interpreter *in) {
 
     u64 at = read_int_zero_extend(64, resolve(in, f, bin->rhs));
 
-    if (at >= len) {
-      Message_error(
-        in->msg_sink,
-        inst_location(f, pc),
-        string_lit("Index is out of bounds. index = %u64, bounds = 0 .. %u64"),
-        at, len);
+    if (!check_index(in, f, pc, at, len)) {
       return Step_index_out_of_bounds;
     }
 
     u32 stride = types_value_layout_by_key(&in->compiler->types, type).stride;
     copy_value(local, ptr_offset(base, at * stride), size_info.size);
+
+    f->pc += 1;
+  } break;
+
+  case IIR_index_ptr: {
+    IIrBinary *bin = iir_chunk_extra(f->chunk, pc);
+    TypeInterner *types = &in->compiler->types;
+
+    Type *t = types_get(types, types_get(types, ref_type(in, f, bin->lhs))->data.pointer.base_type);
+    Assert(t->kind == Type_array);
+
+    u64 at = read_int_zero_extend(64, resolve(in, f, bin->rhs));
+    if (!check_index(in, f, pc, at, t->data.array.size)) {
+      return Step_index_out_of_bounds;
+    }
+
+    ValuePointer p = *Cast(ValuePointer *, resolve(in, f, bin->lhs));
+    p.offset += Cast(u32, at) * layout_of(in, t->data.array.base_type).stride;
+    *Cast(ValuePointer *, local) = p;
 
     f->pc += 1;
   } break;

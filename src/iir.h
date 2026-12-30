@@ -59,6 +59,7 @@ typedef enum {
   IIR_dbg, // contains IRef
   IIR_builtin_len, // contains IRef to a slice
   IIR_index, // references IIrBinary, lhs is an array or slice
+  IIR_index_ptr,
   IIR_global, // contains DeclarationKey
 } IIrOpcode;
 

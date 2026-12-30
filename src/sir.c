@@ -101,6 +101,7 @@ internal u32 sir_flex_array_size(u8 op, void *payload) {
   case SIR_type: return Cast(SIrType*, payload)->arg_count * sizeof(SRef);
   case SIR_type_function: return Cast(SIrTypeFunction*, payload)->param_count * sizeof(SRef);
   case SIR_call: return Cast(SIrCall*, payload)->arg_count * sizeof(SIrArg);
+  case SIR_array: return Cast(SIrArray*, payload)->count * sizeof(SRef);
   default:      return 0;
   }
 }

@@ -17,6 +17,7 @@ typedef enum {
   Ast_literal_int, // TokenOffset
   Ast_literal_string, // TokenOffset
   Ast_literal_u8_string, // TokenOffset
+  Ast_literal_array,
   Ast_identifier, // TokenOffset
   Ast_label, // TokenOffset
   Ast_call,
@@ -158,6 +159,11 @@ typedef struct {
 } AstCall;
 
 typedef struct {
+  u32 count;
+  AstKey items[];
+} AstLiteralArray;
+
+typedef struct {
   AstKey indexable;
   AstKey index_at;
 } AstIndexData;
@@ -190,6 +196,7 @@ typedef union {
   AstAssign          assign;
   TokenOffset        token_index;
   AstCall            call;
+  AstLiteralArray    literal_array;
   AstIndexData       index;
   AstUnaryOp         unary_op;
   AstBinaryOp        binary_op;

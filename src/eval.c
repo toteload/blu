@@ -269,6 +269,55 @@ u32 eval_unify(Arena *scratch, TypeInterner *types, TypeKey a, TypeKey b, TypeKe
   return UnifyResult_types_cannot_be_unified;
 }
 
+internal u32 eval_coerce_elements(TypeInterner *types, ValueInterner *values, TypeKey dst, Value *v, ValueKey *res) {
+  Type *type_dst = types_get(types, dst);
+  Type *type_src = types_get(types, v->type);
+
+  void *src = v->data;
+  TypeKey base_src = type_src->data.array.base_type;
+  u64 count = type_src->data.array.size;
+
+  if (type_src->kind == Type_slice) {
+    ValueSlice *slice = src;
+    src = ptr_offset(values_get(values, vref_to_value(slice->ptr.base))->data, slice->ptr.offset);
+    base_src = type_src->data.slice.base_type;
+    count = slice->len;
+  }
+
+  b32 is_slice = type_dst->kind == Type_slice;
+  TypeKey base_dst = is_slice ? type_dst->data.slice.base_type : type_dst->data.array.base_type;
+
+  TypeKey type_array = types_intern(types, &(Type){
+    .kind = Type_array,
+    .data.array = { .base_type = base_dst, .size = count },
+  });
+
+  TypeSizeInfo layout = types_value_layout_by_key(types, type_array);
+  u32 stride_dst = types_value_layout_by_key(types, base_dst).stride;
+  u32 stride_src = types_value_layout_by_key(types, base_src).stride;
+
+  Arena *scratch = values->context.scratch;
+  ArenaSnapshot snapshot = arena_scope_begin(scratch);
+  void *data = arena_push(scratch, layout.size, layout.align);
+
+  for (u64 i = 0; i < count; i++) {
+    ValueKey item = values_intern_data(values, base_src, ptr_offset(src, i * stride_src));
+
+    u32 err = eval_coerce(types, values, base_dst, item, &item);
+    if (err) {
+      arena_scope_end(scratch, snapshot);
+      return err;
+    }
+
+    memcpy(ptr_offset(data, i * stride_dst), values_get(values, item)->data, stride_dst);
+  }
+
+  *res = values_intern_data(values, type_array, data);
+  arena_scope_end(scratch, snapshot);
+
+  return eval_coerce(types, values, dst, *res, res);
+}
+
 u32 eval_coerce(TypeInterner *types, ValueInterner *values, TypeKey dst, ValueKey val, ValueKey *res) {
   Value *v = values_get(values, val);
 
@@ -314,7 +363,7 @@ u32 eval_coerce(TypeInterner *types, ValueInterner *values, TypeKey dst, ValueKe
       return CoerceResult_ok;
     }
 
-    Todo();
+    return eval_coerce_elements(types, values, dst, v, res);
   }
   case Coercion_array_to_slice: {
     ValueSlice slice = {
