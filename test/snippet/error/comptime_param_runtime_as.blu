@@ -1,0 +1,10 @@
+mod main
+
+f := |comptime n: i32|: i32 { n }
+
+g := |p: i32|: i32 {
+  T := i32
+  f(as(T) p)
+}
+
+main := ||: i32 { g(1) }

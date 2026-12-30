@@ -1,0 +1,6 @@
+mod main
+
+f := |comptime n: i32|: i32 { n }
+g := |comptime T: type, p: i32|: i32 { f(cast(T) p) }
+
+main := ||: i32 { g(i32, 1) }

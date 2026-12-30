@@ -1,0 +1,49 @@
+mod main
+
+f := |comptime n: i32, x: i32|: i32 {
+  ::b {
+    if n == 0 { break ::b 1 }
+    x * f(n - 1, x)
+  }
+}
+
+both := |comptime n: i32, x: i32|: i32 {
+  ::b {
+    if n == 0 { if x > 5 { break ::b 1 } else { break ::b 2 } }
+    x * both(n - 1, x)
+  }
+}
+
+add := |a: i32, b: i32|: i32 { a + b }
+
+arg := |comptime n: i32, x: i32|: i32 {
+  ::b { add(x, add(if n == 0 do break ::b 1 else x, arg(n - 1, x))) }
+}
+
+loop := |comptime n: i32, x: i32|: i32 {
+  mut i: i32 = 0
+  while i < x {
+    i += 1
+    if n == 0 { continue }
+    loop(n - 1, x)
+  }
+  i
+}
+
+forever := |comptime n: i32, x: i32|: i32 {
+  ::b {
+    if n == 0 { mut i: i32 = 0 while true { i += 1 if i > x { break ::b i } } }
+    x * forever(n - 1, x)
+  }
+}
+
+main := ||: i32 {
+  mut x: i32 = 3
+  dbg f(2, x)
+  dbg both(2, x)
+  dbg arg(2, x)
+  dbg loop(2, x)
+  dbg forever(2, x)
+  dbg comptime f(2, 3)
+  0
+}

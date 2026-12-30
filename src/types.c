@@ -241,26 +241,9 @@ TypeSizeInfo types_value_layout_by_key(TypeInterner *types, TypeKey idx) {
   return types_value_layout(types, type);
 }
 
-// assumes that
-// - from is a comptime type
-// - to and from are not the same
-u32 classify_comptime_coercion(TypeInterner *types, TypeKey to, TypeKey from) {
-  Type *type_to = types_get(types, to);
-  Type *type_from = types_get(types, from);
-
-  switch (Cast(TypeKind, type_from->kind)) {
-  case Type_comptime_int: return (type_to->kind == Type_integer) ? Coercion_comptime : Coercion_invalid;
-  case Type_type:
-  case Type_function:
-    return Coercion_invalid;
-  default: break;
-  }
-
-  if (classify_type_coercion(types, to, from) == Coercion_invalid) {
-    return Coercion_invalid;
-  }
-
-  return Coercion_comptime;
+internal u32 classify_element_coercion(TypeInterner *types, TypeKey to, TypeKey from) {
+  u32 coercion = classify_type_coercion(types, to, from);
+  return (coercion == Coercion_comptime) ? Coercion_comptime : Coercion_invalid;
 }
 
 u32 classify_type_coercion(TypeInterner *types, TypeKey to, TypeKey from) {
@@ -280,12 +263,16 @@ u32 classify_type_coercion(TypeInterner *types, TypeKey to, TypeKey from) {
     return Coercion_invalid;
   }
 
+  if (type_from->kind == Type_comptime_int && type_to->kind == Type_integer) {
+    return Coercion_comptime;
+  }
+
   if (type_from->kind == Type_array && type_to->kind == Type_slice) {
     if (key_eq(type_from->data.array.base_type, type_to->data.slice.base_type)) {
       return Coercion_array_to_slice;
     }
 
-    return classify_comptime_coercion(types, type_to->data.slice.base_type, type_from->data.array.base_type);
+    return classify_element_coercion(types, type_to->data.slice.base_type, type_from->data.array.base_type);
   }
 
   if (type_from->kind == Type_array && type_to->kind == Type_array) {
@@ -293,19 +280,11 @@ u32 classify_type_coercion(TypeInterner *types, TypeKey to, TypeKey from) {
       return Coercion_invalid;
     }
 
-    return classify_comptime_coercion(types, type_to->data.array.base_type, type_from->data.array.base_type);
+    return classify_element_coercion(types, type_to->data.array.base_type, type_from->data.array.base_type);
   }
 
   if (type_from->kind == Type_slice && type_to->kind == Type_slice) {
-    if (!is_type_comptime(types, type_from->data.slice.base_type)) {
-      return Coercion_invalid;
-    }
-
-    return classify_comptime_coercion(types, type_to->data.slice.base_type, type_from->data.slice.base_type);
-  }
-
-  if (is_type_comptime(types, from)) {
-    return classify_comptime_coercion(types, to, from);
+    return classify_element_coercion(types, type_to->data.slice.base_type, type_from->data.slice.base_type);
   }
 
   return Coercion_invalid;

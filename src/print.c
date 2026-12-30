@@ -161,9 +161,10 @@ typedef struct {
 } BlockPrint;
 
 void print_sir_chunk(FILE *out, Compiler *compiler, SIrChunk *chunk) {
-  BlockPrint buf[64];
+  ArenaSnapshot snapshot = arena_scope_begin(&compiler->scratch);
+
   Stack(BlockPrint) blocks;
-  stack_init(&blocks, buf, 64);
+  stack_init(&blocks, arena_push_array(BlockPrint, &compiler->scratch, chunk->opcode_count), chunk->opcode_count);
 
   for (InstructionOffset i = 0; i < chunk->opcode_count; i++) {
     SIrOpcode  op   = sir_chunk_op(chunk, i);
@@ -361,6 +362,8 @@ void print_sir_chunk(FILE *out, Compiler *compiler, SIrChunk *chunk) {
 
     print_inst_source(out, compiler, chunk->sources[i]);
   }
+
+  arena_scope_end(&compiler->scratch, snapshot);
 }
 
 static char const *iir_opcode_names[] = {
@@ -370,9 +373,10 @@ static char const *iir_opcode_names[] = {
 };
 
 void print_iir_chunk(FILE *out, Compiler *compiler, IIrChunk *chunk) {
-  BlockPrint buf[64];
+  ArenaSnapshot snapshot = arena_scope_begin(&compiler->scratch);
+
   Stack(BlockPrint) blocks;
-  stack_init(&blocks, buf, 64);
+  stack_init(&blocks, arena_push_array(BlockPrint, &compiler->scratch, chunk->opcode_count), chunk->opcode_count);
 
   for (InstructionOffset i = 0; i < chunk->opcode_count; i++) {
     IIrOpcode op = iir_chunk_op(chunk, i);
@@ -496,6 +500,8 @@ void print_iir_chunk(FILE *out, Compiler *compiler, IIrChunk *chunk) {
 
     print_inst_source(out, compiler, chunk->sources[i]);
   }
+
+  arena_scope_end(&compiler->scratch, snapshot);
 }
 
 void print_tokens(Tokens *tokens, String source) {

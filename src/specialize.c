@@ -133,6 +133,7 @@ b8 scope_kind_is_comptime(ScopeKind kind) {
   case Scope_arg:
     return False;
   case Scope_comptime:
+  case Scope_comptime_arg:
   case Scope_comptime_function:
   case Scope_comptime_call:
   case Scope_signature_of_function:
@@ -362,6 +363,17 @@ internal b32 expect_runtime_types(SpecializerContext *ctx, IIrBuilder *builder) 
   return True;
 }
 
+internal void skip_unreachable(Frame *f) {
+  Scope *s = scopes_peek_ptr_unchecked(&f->scopes);
+
+  while (s->scope_kind == Scope_call || s->scope_kind == Scope_arg || s->scope_kind == Scope_comptime_arg) {
+    frame_pop_scope(f);
+    s = scopes_peek_ptr_unchecked(&f->scopes);
+  }
+
+  s->pc = s->end;
+}
+
 internal StepResult pop_finished_scopes(SpecializerContext *ctx, Specializer *state) {
   IIrBuilder *builder = &state->function.builder;
   Frame *f = state->frame;
@@ -417,7 +429,8 @@ internal StepResult pop_finished_scopes(SpecializerContext *ctx, Specializer *st
 
     case Scope_comptime_function: Unreachable();
 
-    case Scope_arg: {
+    case Scope_arg:
+    case Scope_comptime_arg: {
       frame_pop_scope(f);
     } break;
 
@@ -440,7 +453,12 @@ internal StepResult pop_finished_scopes(SpecializerContext *ctx, Specializer *st
         Todo();
       }
 
+      b32 never_runs_to_end_of_block = span->data.block.breaks.len == 0;
       frame_pop_scope(f);
+
+      if (never_runs_to_end_of_block) {
+        skip_unreachable(f);
+      }
     } break;
 
     case Scope_condbr: {
@@ -1322,12 +1340,7 @@ internal StepResult step_instruction(SpecializerContext *ctx, Specializer *state
     iir_builder_set_type(builder, inst_br, TYPE_NEVER);
     store_inst_value(f, pc, iref_from_instruction(inst_br));
 
-    while (s->scope_kind == Scope_call || s->scope_kind == Scope_arg || s->scope_kind == Scope_comptime) {
-      frame_pop_scope(f);
-      s = scopes_peek_ptr_unchecked(&f->scopes);
-    }
-
-    s->pc = s->end;
+    skip_unreachable(f);
   } break;
 
   case SIR_type_function: {
@@ -1581,7 +1594,7 @@ internal StepResult step_instruction(SpecializerContext *ctx, Specializer *state
       }
 
       if (start < end) {
-        ScopeKind kind = is_param_comptime(comptime_params, i) ? Scope_comptime : Scope_arg;
+        ScopeKind kind = is_param_comptime(comptime_params, i) ? Scope_comptime_arg : Scope_arg;
         frame_push_scope(ctx, f, kind, start, end - start)->pc = start;
       }
 
@@ -2059,7 +2072,7 @@ internal StepResult step_instruction(SpecializerContext *ctx, Specializer *state
 
     store_inst_value(f, pc, iref_from_instruction(inst));
 
-    s->pc += 1;
+    skip_unreachable(f);
   } break;
 
   case SIR_cmp_eq:

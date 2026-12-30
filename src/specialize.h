@@ -24,6 +24,7 @@ typedef enum {
   Scope_comptime_call,
   Scope_call,
   Scope_arg,
+  Scope_comptime_arg,
   Scope_block,
   Scope_condbr,
 } ScopeKind;
