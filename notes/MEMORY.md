@@ -9,6 +9,8 @@ Anything not implemented yet is marked as planned. Never describe planned work a
 - Split an opcode when the split carries real semantics, such as "can fail" vs "cannot fail" (`int_extend` vs `int_cast_check`).
 - IIR should lower cleanly to C/LLVM.
 - There is no aggregate opcode in IIR. An array literal with runtime items becomes `alloc`, an `index_ptr` and `store` per item, then `load`. This was chosen over an `IIR_array` opcode.
+- Planned, not implemented yet: no IIR instruction has an array type, so arrays are never loaded as a whole. They are only handled by address and copied with an explicit `copy dst, src`. `slice ptr, len` builds a slice, and `index_ptr` also accepts slices, which replaces `index`. Slices are still loaded as values, like Zig does.
+  - A slice of a `mut` array must be a view of that array. Any other use of a `mut` array as a value copies it.
 - Present new IR formats for review before writing lowering or interpreter code.
 
 ## Interpreter
@@ -20,6 +22,10 @@ Anything not implemented yet is marked as planned. Never describe planned work a
   - Runtime memory uses 8-byte host addresses instead of `ValuePointer`, so its layout matches C exactly. Runtime memory regions must never move once addresses into them exist.
   - Calling C functions through libffi (`dlopen`/`dlsym`, `LoadLibraryW`/`GetProcAddress` on Windows). The goal is to call any C function, including structs by value, so do not restrict the signatures that can cross the boundary.
 - See `notes/iir_plan.md`.
+
+## Memory allocation
+
+- Planned, not implemented yet: dynamic memory on several stacks that are not tied to function frames, growing arrays, `'global` slices, and marks in signatures for where a reference can end up. See `notes/memory_plan.md`.
 
 ## Values and refs
 

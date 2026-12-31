@@ -6,7 +6,7 @@
       This can then be used for function calls and parentheses are then free again for grouping expressions.
       This means that function calls must always have function expression 'attached' to the opening parentheses.
       So `foo (x)` means expression `foo` followed by expression `(x)` and `foo(x)` means call `foo` with `x`.
-- [ ] Coerce a runtime array to a slice. Now it is an error.
+- [ ] Coerce a runtime array to a slice. Now it is an error. See `notes/memory_plan.md` for how long the array has to live.
 - [ ] Arrays of functions at comptime. Now it is an error.
 - [ ] Add `[]mut T` slices.
 - [ ] Add pointers and mut pointers
